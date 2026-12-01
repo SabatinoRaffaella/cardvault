@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import '../model/card.dart';
-import '../provider/cache_file_provider.dart';
+import '../provider/cache/cache_file_provider.dart';
 
 /// Public scan manifests for artwork actually requested by visible cards.
 /// Prices, listings, ownership and failed requests are never stored here.

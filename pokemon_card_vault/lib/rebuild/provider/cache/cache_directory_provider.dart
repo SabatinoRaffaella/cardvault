@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
-/// DAO per la cartella privata dell'app: sopravvive ai normali riavvii.
+/// DAO per la cartella privata della cache: sopravvive ai normali riavvii.
 class CacheDirectoryProvider {
   CacheDirectoryProvider({Future<Directory> Function()? loadDirectory})
       : _loadDirectory = loadDirectory ?? getApplicationSupportDirectory;

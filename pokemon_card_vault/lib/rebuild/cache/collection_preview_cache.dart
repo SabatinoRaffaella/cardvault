@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import '../model/cardex.dart';
 import '../model/marketplace_home.dart';
-import '../provider/cache_file_provider.dart';
+import '../provider/cache/cache_file_provider.dart';
 
 /// Ordered opening previews from complete owner snapshots. They are never
 /// ownership evidence, stock, a listing target or a cached asking price.

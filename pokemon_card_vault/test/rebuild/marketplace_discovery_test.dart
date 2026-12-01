@@ -12,7 +12,7 @@ import 'package:pokoin/rebuild/controller/marketplace_controller.dart';
 import 'package:pokoin/rebuild/main_mobile_prototype.dart';
 import 'package:pokoin/rebuild/service/marketplace_home_service.dart';
 import 'package:pokoin/rebuild/cache/marketplace_home_cache.dart';
-import 'package:pokoin/rebuild/provider/cache_file_provider.dart';
+import 'package:pokoin/rebuild/provider/cache/cache_file_provider.dart';
 import 'package:pokoin/rebuild/model/marketplace_home.dart';
 import 'package:pokoin/rebuild/model/marketplace_suggestions.dart';
 import 'package:pokoin/rebuild/service/marketplace_suggestion_service.dart';

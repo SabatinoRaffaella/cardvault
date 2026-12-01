@@ -24,52 +24,69 @@ class ImageCacheRepository extends CacheInfoRepository {
   final int maxBytes;
   final int maxObjects;
   final Duration maxAge;
+  // Leave a margin for filesystem timestamp precision. The cache manager
+  // writes new downloads to new UUID paths before adding them to the index.
+  final _startupOrphanCutoff =
+      DateTime.now().subtract(const Duration(minutes: 1));
   VoidCallback? onEvicted;
   Future<bool>? _opening;
   Future<void>? _maintenance;
   Timer? _timer;
+  bool _startupReconciled = false;
   bool _closed = false;
 
   @override
-  Future<bool> open() => _opening ??= _openAndReconcile();
+  Future<bool> open() => _opening ??= _openIndex();
 
-  Future<bool> _openAndReconcile() async {
+  Future<bool> _openIndex() async {
     final opened = await _index.open();
+    _scheduleMaintenance();
+    return opened;
+  }
+
+  Future<void> _removeStartupOrphans() async {
     try {
-      // CacheStore waits for open() before reading/writing its index. Do this
-      // only at startup so an in-flight download is never mistaken for an orphan.
       final referenced = (await _index.getAllObjects())
           .map((object) => object.relativePath)
           .toSet();
       for (final file in await fileSystem.managedFiles()) {
-        if (!referenced.contains(file.uri.pathSegments.last)) {
+        if (referenced.contains(file.uri.pathSegments.last)) continue;
+        final stat = await file.stat();
+        if (stat.type == FileSystemEntityType.file &&
+            stat.modified.isBefore(_startupOrphanCutoff)) {
           await file.delete();
         }
       }
-      await _trim();
     } on FileSystemException catch (error) {
       debugPrint(
           'Image cache reconciliation skipped: ${error.osError?.errorCode}');
     }
-    return opened;
   }
 
   @override
   Future<dynamic> updateOrInsert(CacheObject cacheObject) async {
     final result = await _index.updateOrInsert(cacheObject);
-    // Includes completed downloads and cache hits (LRU touches). Coalesce work;
-    // temporary download files may exceed the budget until this pass completes.
+    _scheduleMaintenance();
+    return result;
+  }
+
+  void _scheduleMaintenance() {
+    // Let initial reads proceed after opening the index. Also coalesce later
+    // cache hits and download completions into the same maintenance pass.
     if (!_closed && _timer == null) {
       _timer = Timer(const Duration(seconds: 10), () {
         _timer = null;
         _maintenance ??= _runMaintenance();
       });
     }
-    return result;
   }
 
   Future<void> _runMaintenance() async {
     try {
+      if (!_startupReconciled) {
+        await _removeStartupOrphans();
+        _startupReconciled = true;
+      }
       await _trim();
     } catch (_) {
       // Optional image cache maintenance must not break loading a card.

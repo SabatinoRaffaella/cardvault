@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'cache_directory_provider.dart';
 
-/// Lettura/scrittura del file JSON; le regole di scadenza restano nel cache layer.
+/// Lettura e scrittura del file JSON. Le scadenze sono gestite dalla cache.
 class CacheFileProvider {
   CacheFileProvider(
       {CacheDirectoryProvider? directories,

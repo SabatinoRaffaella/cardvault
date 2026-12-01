@@ -10,17 +10,19 @@
   Appena la lettura termina si prosegue, senza un'attesa fissa di 280 ms.
 - `marketplace_image_cache.dart`: unica istanza della cache immagini, budget
   di 64.000.000 byte (64 MB) di contenuto e massimo 240 immagini indicizzate;
-  rimozione delle immagini non utilizzate per 30 giorni. I widget lazy
-  richiedono le immagini nel viewport, senza margine di precache
-  dell'intero catalogo.
+  rimozione delle immagini non utilizzate per 30 giorni. La home cerca subito
+  in cache le prime due miniature per carosello. Le altre vengono richieste
+  quando diventano visibili. I download partono solo per i widget visibili.
   Il manager consente al massimo 2 download contemporanei. La cache è condivisa
   da ricerca/suggerimenti, caroselli, dettaglio, Cardex, scanner e carrello:
   il limite dei 12 metadati dei caroselli non è il limite delle immagini.
   `ImageCacheRepository` usa lo stesso `ImageCacheFileSystem` dei download per
   eliminare i file prima dei record, evitando i residui dovuti ai percorsi
-  relativi della dipendenza. All'apertura riconcilia solo file UUID nella
-  directory immagini; durante l'uso applica il budget in ordine di ultimo
-  utilizzo, con controlli aggregati dopo 10 secondi. I download in corso possono
+  relativi della dipendenza. Le letture possono iniziare appena apre l'indice.
+  La manutenzione parte in background dopo 10 secondi e applica il budget in
+  ordine di ultimo utilizzo. Al primo passaggio controlla anche i file UUID
+  non indicizzati, escludendo quelli modificati da un minuto prima
+  dell'apertura in poi per proteggere i download in corso. I download possono
   superare temporaneamente il budget; database e allocazione del filesystem
   non sono inclusi nei 64 MB di contenuto. L'evizione invalida anche l'indice in
   memoria, così una successiva visualizzazione può riscaricare l'immagine.
@@ -57,7 +59,7 @@
   ricerca ripetuta fresca ricompare subito; invio e Riprova aggiornano la pagina.
   Non conserva gli errori e si perde quando l'app viene chiusa.
 
-I DAO sotto `provider/` gestiscono directory e file. Le cache su disco risiedono nella
+I DAO sotto `provider/cache/` gestiscono directory e file. Le cache su disco risiedono nella
 cartella privata di supporto dell'app, sotto `rebuild-cache/metadata/` e
 `rebuild-cache/images/`, e sopravvivono ai normali riavvii. Cancellare i dati
 dell'app o disinstallarla elimina anche la cache. La cache è una copia di

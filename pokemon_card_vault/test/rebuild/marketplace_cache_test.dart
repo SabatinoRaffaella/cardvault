@@ -7,9 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pokoin/rebuild/cache/marketplace_home_cache.dart';
 import 'package:pokoin/rebuild/model/marketplace_home.dart';
-import 'package:pokoin/rebuild/provider/cache_directory_provider.dart';
-import 'package:pokoin/rebuild/provider/cache_file_provider.dart';
-import 'package:pokoin/rebuild/provider/image_cache_file_system.dart';
+import 'package:pokoin/rebuild/provider/cache/cache_directory_provider.dart';
+import 'package:pokoin/rebuild/provider/cache/cache_file_provider.dart';
+import 'package:pokoin/rebuild/provider/cache/image_cache_file_system.dart';
 import 'package:pokoin/rebuild/service/marketplace_home_service.dart';
 import 'marketplace_home_service_test.dart' as fixtures;
 

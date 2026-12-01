@@ -1,6 +1,16 @@
 # Pokoin Mobile Rebuild
 
-Client Flutter mobile del fork `SabatinoRaffaella/cardvault`, branch `AppMobile`. Versione: **1.3.1+66**; punto di ingresso `lib/rebuild/main_mobile_prototype.dart`.
+Client Flutter mobile del fork `SabatinoRaffaella/cardvault`, branch `AppMobile`. Versione: **1.3.2+67**; punto di ingresso `lib/rebuild/main_mobile_prototype.dart`.
+
+## Aggiornamento 1.3.2 — Improved Caching
+
+I caroselli Marketplace cercano subito in cache le prime due miniature di
+ciascuna sezione. Le altre si caricano man mano che diventano visibili.
+La lettura può iniziare appena apre l'indice. La verifica dei file orfani e
+dei limiti di spazio parte in background dopo 10 secondi. I provider della
+cache sono raccolti in `lib/rebuild/provider/cache/`.
+
+Dettagli in [Cache Rebuild](lib/rebuild/cache/README.md).
 
 ## Aggiornamento 1.3.1 — Portfolio/Cardex offline e suono scanner
 

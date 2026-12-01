@@ -1,6 +1,6 @@
 import 'dart:convert';
 import '../model/marketplace_home.dart';
-import '../provider/cache_file_provider.dart';
+import '../provider/cache/cache_file_provider.dart';
 
 /// Salva soltanto le dodici voci di ogni carosello, con scadenze indipendenti.
 class MarketplaceHomeCache {

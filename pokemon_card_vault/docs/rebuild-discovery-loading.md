@@ -61,13 +61,16 @@ approximately sixteen seconds.
   `https://cdn.pokoin.com/<file>`, matching `vercel.json` and avoiding the web
   redirect. Thumbnail and detail artwork use the same resolver; other image
   origins and paths retain their previous resolution behavior.
-- `cache/marketplace_image_cache.dart` uses one disk manager for lazy image
-  requests. Its files reside in the app support directory under
-  `rebuild-cache/images/`, survive normal restarts, and are bounded to 80
-  cache objects with a 30-day unused-file retention period. Metadata resides
-  under `rebuild-cache/metadata/`; filesystem access is delegated to `provider/`.
-  Image downloads are limited to two at a time; rails have no offscreen
-  precache margin.
+- `cache/marketplace_image_cache.dart` uses one disk manager. As each rail
+  becomes available, `MarketplaceDiscovery` looks up its first two thumbnails
+  in the local cache. Remaining thumbnails are requested as their tiles become
+  visible. Only visible tiles trigger network requests, with at most two
+  simultaneous downloads.
+  The index opens independently of maintenance, which checks for orphan files
+  and trims the cache in the background. Image files survive normal restarts
+  under `rebuild-cache/images/`, with a 64 MB and 240 object budget and a
+  30-day unused-file retention period. Metadata resides under
+  `rebuild-cache/metadata/`. The storage providers live in `provider/cache/`.
 
 ## Startup diagnostics and restored automatic loading — 2026-10-09
 
