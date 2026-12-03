@@ -1,0 +1,25 @@
+name: Rust addresses prototype
+
+on:
+  push:
+    branches:
+      - codex/rust-app
+    paths:
+      - .github/workflows/check-rust-addresses-prototype.yml
+      - pokemon_card_vault/lib/rebuild/rust/**
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-check:
+    name: cargo check (addresses prototype)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check standalone Rust library
+        working-directory: pokemon_card_vault/lib/rebuild/rust
+        run: cargo check --lib
