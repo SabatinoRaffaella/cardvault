@@ -17,9 +17,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
+      - name: Extract prototype at the triggering commit
+        shell: bash
+        run: |
+          git init --quiet
+          git remote add origin https://github.com/SabatinoRaffaella/cardvault.git
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git archive FETCH_HEAD pokemon_card_vault/lib/rebuild/rust | tar -xf -
       - name: Check standalone Rust library
         working-directory: pokemon_card_vault/lib/rebuild/rust
         run: cargo check --lib
