@@ -28,7 +28,7 @@ async fn main() -> ExitCode {
     match verify_live_address().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("::error::{message}");
+            println!("::error::{message}");
             ExitCode::FAILURE
         }
     }
