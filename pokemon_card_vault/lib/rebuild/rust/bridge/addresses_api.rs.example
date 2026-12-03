@@ -1,0 +1,25 @@
+// Esempio: questo file non viene compilato dalla crate standalone.
+// Per integrarlo, serve un modulo con il bridge generato e reqwest
+// tra le dipendenze di quel modulo.
+
+use std::sync::OnceLock;
+
+use pokoin_addresses_prototype::{AddressesState, ShippingAddressesController};
+use reqwest::Client;
+
+use crate::frb_generated::StreamSink;
+
+static HTTP: OnceLock<Client> = OnceLock::new();
+
+pub async fn load_addresses(
+    uid: String,
+    token: String,
+    sink: StreamSink<AddressesState>,
+) -> anyhow::Result<()> {
+    let client = HTTP.get_or_init(Client::new).clone();
+    let controller = ShippingAddressesController::new(client);
+    controller
+        .load(&uid, &token, |state| sink.add(state).is_ok())
+        .await;
+    Ok(())
+}
