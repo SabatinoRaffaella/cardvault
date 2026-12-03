@@ -40,6 +40,15 @@ jobs:
             401|403) echo "::notice::Live Pokoin endpoint rejected the anonymous request (HTTP $status)." ;;
             *) echo "::error::Unexpected status from live Pokoin endpoint (HTTP $status)."; exit 1 ;;
           esac
+      - name: Check that the test account is configured
+        env:
+          POKOIN_ADDRESSES_TEST_EMAIL: ${{ secrets.POKOIN_ADDRESSES_TEST_EMAIL }}
+          POKOIN_ADDRESSES_TEST_PASSWORD: ${{ secrets.POKOIN_ADDRESSES_TEST_PASSWORD }}
+        run: |
+          if [[ -z "$POKOIN_ADDRESSES_TEST_EMAIL" || -z "$POKOIN_ADDRESSES_TEST_PASSWORD" ]]; then
+            echo "::error::Set POKOIN_ADDRESSES_TEST_EMAIL and POKOIN_ADDRESSES_TEST_PASSWORD for a dedicated Pokoin test account."
+            exit 1
+          fi
       - name: Read an address from the test account with the Rust controller
         env:
           POKOIN_ADDRESSES_TEST_EMAIL: ${{ secrets.POKOIN_ADDRESSES_TEST_EMAIL }}
