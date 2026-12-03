@@ -1,0 +1,56 @@
+name: Rust addresses against live Pokoin API
+
+on:
+  push:
+    branches:
+      - codex/rust-app
+    paths:
+      - .github/workflows/verify-rust-addresses-live.yml
+      - pokemon_card_vault/lib/rebuild/rust/examples/check_live_addresses.rs
+
+permissions:
+  contents: read
+
+jobs:
+  live-addresses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: pokemon_card_vault/lib/rebuild/rust
+    steps:
+      - name: Extract prototype at the triggering commit
+        working-directory: .
+        run: |
+          git init --quiet
+          git remote add origin https://github.com/SabatinoRaffaella/cardvault.git
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git archive FETCH_HEAD pokemon_card_vault/lib/rebuild/rust | tar -xf -
+      - name: Build the live address check
+        run: cargo build --example check_live_addresses
+      - name: Verify that the live endpoint requires authentication
+        run: |
+          status="$(curl --silent --show-error --max-time 20 --output /dev/null \
+            --write-out '%{http_code}' --header 'Accept: application/json' \
+            https://api.pokoin.com/api/account-addresses)"
+          case "$status" in
+            401|403) echo "::notice::Live Pokoin endpoint rejected the anonymous request (HTTP $status)." ;;
+            *) echo "::error::Unexpected status from live Pokoin endpoint (HTTP $status)."; exit 1 ;;
+          esac
+      - name: Read an address from the test account with the Rust controller
+        env:
+          POKOIN_ADDRESSES_TEST_EMAIL: ${{ secrets.POKOIN_ADDRESSES_TEST_EMAIL }}
+          POKOIN_ADDRESSES_TEST_PASSWORD: ${{ secrets.POKOIN_ADDRESSES_TEST_PASSWORD }}
+        run: |
+          export POKOIN_FIREBASE_WEB_API_KEY="$(
+            git show FETCH_HEAD:pokemon_card_vault/lib/firebase_options.dart |
+              sed -n "/static const FirebaseOptions web = FirebaseOptions(/,/^  );/s/^[[:space:]]*apiKey: '\([^']*\)'.*/\1/p"
+          )"
+          if ./target/debug/check_live_addresses; then
+            echo "::notice::The Rust controller read and decoded a shipping address."
+          else
+            exit 1
+          fi
