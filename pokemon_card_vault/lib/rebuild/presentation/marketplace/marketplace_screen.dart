@@ -182,6 +182,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               preview: card,
               controller: detailsController,
               cart: _controller.cart,
+              wishlist: _controller.wishlist,
               onCheckoutDestinationSelected: _navigateFromCheckout,
               checkoutNavigationIndex: _controller.selectedTab,
               initialColor: cardColor,

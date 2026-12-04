@@ -1,0 +1,10 @@
+[package]
+name = "pokoin-suggestion-rank-comparison"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pokoin-suggestion-rank-bench = { path = "../../../../../../pokemon_card_vault/lib/rebuild/packages/pokoin_suggest/native" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

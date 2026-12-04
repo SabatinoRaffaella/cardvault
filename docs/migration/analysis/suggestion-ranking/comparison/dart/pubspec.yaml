@@ -1,0 +1,9 @@
+name: pokoin_suggestion_rank_comparison
+publish_to: none
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  pokoin_suggest:
+    path: ../../../../../../pokemon_card_vault/lib/rebuild/packages/pokoin_suggest

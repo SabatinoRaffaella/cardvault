@@ -10,6 +10,7 @@ import '../model/marketplace_discovery_state.dart';
 import '../service/cart_service.dart';
 import '../service/marketplace_home_service.dart';
 import 'cart_controller.dart';
+import 'wishlist_controller.dart';
 import 'marketplace_search_controller.dart';
 import '../service/marketplace_search_service.dart';
 import '../service/marketplace_suggestion_service.dart';
@@ -66,6 +67,8 @@ class MarketplaceController extends ChangeNotifier {
   late final CollectionListingController collectionListing =
       CollectionListingController(userIds: account.watchUserId);
   final bool _ownsAccount;
+  late final WishlistController wishlist = WishlistController()
+    ..start(account.watchUserId());
   final ProfileService? _profileService;
   late final ProfileController profile =
       ProfileController(account: account, service: _profileService);
@@ -228,6 +231,7 @@ class MarketplaceController extends ChangeNotifier {
     clipboard.dispose();
     if (_ownsHomeService) _homeService?.dispose();
     cart.dispose();
+    wishlist.dispose();
     if (_ownsCardService) _cardService?.dispose();
     search.dispose();
     if (_ownsCardex) cardex.dispose();

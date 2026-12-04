@@ -1,0 +1,51 @@
+name: Dart and Rust suggestion ranking
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [AppMobile]
+    paths:
+      - .github/workflows/compare-rust-suggestion-ranking.yml
+      - docs/migration/analysis/suggestion-ranking/comparison/**
+      - pokemon_card_vault/assets/suggest/dictionary.pkd1
+      - pokemon_card_vault/lib/rebuild/packages/pokoin_suggest/**
+
+permissions:
+  contents: read
+
+jobs:
+  compare-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SUGGEST_PATH: pokemon_card_vault/lib/rebuild/packages/pokoin_suggest
+      COMPARISON_PATH: docs/migration/analysis/suggestion-ranking/comparison
+    steps:
+      - name: Extract the suggestion package and benchmark
+        shell: bash
+        run: |
+          git init --quiet
+          git remote add origin https://github.com/SabatinoRaffaella/cardvault.git
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git archive FETCH_HEAD pokemon_card_vault/assets/suggest/dictionary.pkd1 \
+            "$SUGGEST_PATH" "$COMPARISON_PATH" | tar -xf -
+      - uses: dart-lang/setup-dart@7654d458321ee25acccccfdb86cd48bd95768ff1 # v1.8.0
+        with:
+          sdk: 3.13.4
+      - name: Build Dart AOT and Rust release executables
+        shell: bash
+        run: |
+          (cd "$COMPARISON_PATH/dart" && dart pub get && dart analyze && \
+            dart compile exe compare_rank.dart -o "$RUNNER_TEMP/compare_rank_dart")
+          cargo build --release --manifest-path "$COMPARISON_PATH/rust/Cargo.toml"
+      - name: Compare ranking order and benchmark both engines
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/compare_rank_dart" pokemon_card_vault/assets/suggest/dictionary.pkd1 \
+            "$SUGGEST_PATH/test/golden/queries.json" "$RUNNER_TEMP/rank_input.json" "$RUNNER_TEMP/rank_dart.json"
+          "$COMPARISON_PATH/rust/target/release/pokoin-suggestion-rank-comparison" \
+            "$RUNNER_TEMP/rank_input.json" "$RUNNER_TEMP/rank_rust.json"
+          python3 "$COMPARISON_PATH/report_rank_comparison.py" \
+            "$RUNNER_TEMP/rank_input.json" "$RUNNER_TEMP/rank_dart.json" "$RUNNER_TEMP/rank_rust.json"

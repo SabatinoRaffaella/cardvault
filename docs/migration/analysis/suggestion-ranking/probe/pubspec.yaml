@@ -1,0 +1,19 @@
+name: rankprobe
+description: Android timing probe for the Pokoin suggestion worker.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pokoin_suggest:
+    path: pokoin_suggest
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/dictionary.pkd1
+    - assets/queries.json

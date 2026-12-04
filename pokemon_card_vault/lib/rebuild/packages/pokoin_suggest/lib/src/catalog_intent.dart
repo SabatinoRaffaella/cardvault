@@ -21,7 +21,10 @@ class CatalogIntent {
 }
 
 class SuggestEngine {
-  SuggestEngine(this.dictionary) : names = NameRanker(dictionary) {
+  SuggestEngine(this.dictionary,
+      {bool useRustRanking = false, bool allowDartFallback = false})
+      : names = NameRanker(dictionary,
+            useRust: useRustRanking, allowDartFallback: allowDartFallback) {
     parser = TypedQueryParser(dictionary, names);
     sets = NameRanker(dictionary, pool: dictionary.sets, kind: 'set');
     final artistRows = <SuggestPoolRow>[];

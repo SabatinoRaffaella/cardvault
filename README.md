@@ -2,7 +2,12 @@
 
 Fork mobile mantenuto in [SabatinoRaffaella/cardvault](https://github.com/SabatinoRaffaella/cardvault), branch predefinito `AppMobile`.
 
-Il progetto Flutter vive in `pokemon_card_vault/`; il punto di ingresso attivo e `lib/rebuild/main_mobile_prototype.dart`. Versione corrente: **1.3.2+67**.
+Il progetto Flutter vive in `pokemon_card_vault/` e il punto di ingresso è
+`lib/rebuild/main_mobile_prototype.dart`.
+
+La **1.3.3+68 · Wishlist and Rust suggestions** salva i preferiti delle schede
+Marketplace e usa Rust per ordinare i suggerimenti dei nomi su Android ARM64.
+Le misure, il probe e i PDF sono in [docs/migration/analysis](docs/migration/analysis).
 
 La 1.3.2 **Improved Caching** cerca subito in cache le prime due miniature di
 ogni carosello Marketplace. Le altre si caricano quando diventano visibili.

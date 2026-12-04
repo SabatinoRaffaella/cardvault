@@ -12,6 +12,7 @@ import '../../controller/card_details_controller.dart';
 import '../../controller/cardex_controller.dart';
 import 'component/card_details_artwork.dart';
 import '../../controller/cart_controller.dart';
+import '../../controller/wishlist_controller.dart';
 import '../../model/marketplace_home.dart';
 import '../../model/card.dart';
 import '../../model/listing.dart';
@@ -34,6 +35,7 @@ class CardDetails extends StatefulWidget {
       {super.key,
       required MarketplaceCardPreview this.preview,
       required CardDetailsController this.controller,
+      this.wishlist,
       this.initialColor,
       this.ownershipController,
       this.clipboard,
@@ -54,6 +56,7 @@ class CardDetails extends StatefulWidget {
       this.onCheckoutDestinationSelected,
       this.checkoutNavigationIndex = 0})
       : demoCard = card,
+        wishlist = null,
         preview = null,
         initialColor = null,
         ownershipController = null,
@@ -68,6 +71,7 @@ class CardDetails extends StatefulWidget {
   final CardDetailsController? controller;
   final DemoCard? demoCard;
   final CartController cart;
+  final WishlistController? wishlist;
   final Color? initialColor;
   // Shared read-only collection state; owned by the app, not this route.
   final CardexController? ownershipController;
@@ -446,17 +450,32 @@ class _CardDetailsState extends State<CardDetails> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        CardDetailsHeader(
-            name: name,
-            subtitle: [
-              expansion,
-              number,
-              if (card?.artist.isNotEmpty == true) card!.artist
-            ].where((part) => part.isNotEmpty).join(' · '),
-            types: card?.types ?? [],
-            favorite: _favorite,
-            onFavorite: () => setState(() => _favorite = !_favorite),
-            onInfo: () => _showInfo(card)),
+        ListenableBuilder(
+            listenable: widget.wishlist ?? widget.cart,
+            builder: (context, _) => CardDetailsHeader(
+                name: name,
+                subtitle: [
+                  expansion,
+                  number,
+                  if (card?.artist.isNotEmpty == true) card!.artist
+                ].where((part) => part.isNotEmpty).join(' · '),
+                types: card?.types ?? [],
+                favorite: widget.wishlist?.contains(widget.preview?.id ?? '') ??
+                    _favorite,
+                onFavorite: () async {
+                  final wishlist = widget.wishlist;
+                  if (wishlist == null) {
+                    setState(() => _favorite = !_favorite);
+                  } else if (wishlist.error != null) {
+                    wishlist.retry();
+                  } else if (!await wishlist.toggle(widget.preview!.id) &&
+                      mounted &&
+                      !wishlist.loading &&
+                      !wishlist.busy) {
+                    _message('Impossibile aggiornare la wishlist. Riprova.');
+                  }
+                },
+                onInfo: () => _showInfo(card))),
         if (loading) ...[
           const SizedBox(height: 12),
           const LinearProgressIndicator(),

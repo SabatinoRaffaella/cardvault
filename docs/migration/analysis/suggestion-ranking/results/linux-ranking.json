@@ -1,0 +1,12 @@
+{
+  "platform": "GitHub Actions ubuntu-24.04",
+  "sourceCommit": "3d9bdfc4378b77dbe6ed530d85e3c48e6d9c94a1",
+  "workflowRun": 47329235166,
+  "dictionaryNames": 10009,
+  "queries": 171,
+  "rankedPositions": 4618,
+  "mismatches": 0,
+  "samplesPerLanguage": 855,
+  "dartAotMs": { "p50": 5.409, "p95": 37.607, "p99": 57.055 },
+  "rustReleaseMs": { "p50": 1.422, "p95": 9.905, "p99": 14.104 }
+}

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:pokoin_suggest/pokoin_suggest.dart';
 import '../provider/suggestion_dictionary_provider.dart';
 
@@ -11,7 +12,13 @@ class MarketplaceSuggestionService {
   final _tasks = <String, Future<SuggestionTask>>{};
 
   Future<SuggestionWorker> _load() async {
-    final worker = await SuggestionWorker.start(await _provider.readBundled());
+    const rustEnabled =
+        bool.fromEnvironment('POKOIN_RUST_SUGGEST', defaultValue: true);
+    final worker = await SuggestionWorker.start(await _provider.readBundled(),
+        useRustRanking: rustEnabled &&
+            !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android,
+        allowDartFallback: true);
     if (_disposed) {
       worker.dispose();
       throw StateError('Suggestion service disposed');
