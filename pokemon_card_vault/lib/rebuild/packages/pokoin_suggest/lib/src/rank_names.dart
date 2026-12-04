@@ -32,6 +32,16 @@ class RankedName {
   int get prior => _column.priors[index];
 }
 
+/// Query metadata consumed by the name ranking loop.
+class PreparedNameRanking {
+  const PreparedNameRanking._(
+      this.compact, this.alias, this.modsMask, this.matchPoints, this.limit);
+
+  final String compact, alias;
+  final int modsMask, limit;
+  final double matchPoints;
+}
+
 /// Web-compatible name ranking over PKD1 typed columns, without per-row strings
 /// or persistent row objects. Own one instance per dictionary/search engine.
 class NameRanker {
@@ -143,8 +153,28 @@ class NameRanker {
         bounded: false);
   }
 
+  /// Metadata precomputed once for each row in the name ranking pool.
+  ({int flags, double popularity}) rankingRowMetadata(int row) =>
+      (flags: _flags[row], popularity: _popularity[row]);
+
+  PreparedNameRanking prepareNameRanking(String query, {int fill = rankFill}) =>
+      _prepareRanking(
+          query,
+          compactQuery(query),
+          modifiers.megaAliasCompact(query),
+          math.max(1, fill == 0 ? rankFill : fill));
+
+  /// Scores an already prepared query without consulting the result cache.
+  List<RankedName> rankPreparedNames(PreparedNameRanking query) =>
+      _rankPrepared(query, bounded: true);
+
   List<RankedName> _rank(String query, String compact, String alias, int limit,
-      {required bool bounded}) {
+          {required bool bounded}) =>
+      _rankPrepared(_prepareRanking(query, compact, alias, limit),
+          bounded: bounded);
+
+  PreparedNameRanking _prepareRanking(
+      String query, String compact, String alias, int limit) {
     final typed = typedModifiers(query);
     var modsMask = 0;
     for (final mod in typed.mods) {
@@ -155,6 +185,21 @@ class NameRanker {
             typed.nameCompact.isEmpty
         ? bareMegaPoints
         : perfectMatchPoints;
+    return PreparedNameRanking._(compact, alias, modsMask, matchPoints, limit);
+  }
+
+  List<RankedName> _rankPrepared(PreparedNameRanking query,
+      {required bool bounded}) {
+    final PreparedNameRanking(
+      :compact,
+      :alias,
+      :modsMask,
+      :matchPoints,
+      :limit
+    ) = query;
+    if (compact.isEmpty) {
+      return const [];
+    }
     final cap = maxDistance(compact.length);
     var candidates = _scan(compact, alias, modsMask, matchPoints, cap,
         bounded ? cap : double.infinity);

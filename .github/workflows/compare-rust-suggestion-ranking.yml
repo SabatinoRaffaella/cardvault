@@ -1,0 +1,52 @@
+name: Dart and Rust suggestion ranking
+
+on:
+  push:
+    branches:
+      - codex/rust-app
+    paths:
+      - .github/workflows/compare-rust-suggestion-ranking.yml
+      - pokemon_card_vault/assets/suggest/dictionary.pkd1
+      - pokemon_card_vault/lib/rebuild/packages/pokoin_suggest/**
+
+permissions:
+  contents: read
+
+jobs:
+  compare-ranking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: pokemon_card_vault/lib/rebuild/packages/pokoin_suggest
+    steps:
+      - name: Extract the suggestion package and dictionary
+        working-directory: .
+        run: |
+          git init --quiet
+          git remote add origin https://github.com/SabatinoRaffaella/cardvault.git
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git archive FETCH_HEAD \
+            pokemon_card_vault/assets/suggest/dictionary.pkd1 \
+            pokemon_card_vault/lib/rebuild/packages/pokoin_suggest | tar -xf -
+      - uses: dart-lang/setup-dart@7654d458321ee25acccccfdb86cd48bd95768ff1 # v1.8.0
+        with:
+          sdk: 3.13.4
+      - name: Build Dart AOT and Rust release executables
+        run: |
+          dart --version
+          rustc --version
+          dart pub get
+          dart analyze lib/src/rank_names.dart benchmark/compare_rank.dart
+          dart compile exe benchmark/compare_rank.dart -o "$RUNNER_TEMP/compare_rank_dart"
+          cargo build --release --manifest-path benchmark/rust_rank/Cargo.toml
+      - name: Benchmark the same prepared queries on the same runner
+        run: |
+          "$RUNNER_TEMP/compare_rank_dart" "$RUNNER_TEMP/rank_input.json" "$RUNNER_TEMP/rank_dart.json"
+          benchmark/rust_rank/target/release/pokoin-suggestion-rank-bench \
+            "$RUNNER_TEMP/rank_input.json" "$RUNNER_TEMP/rank_rust.json"
+          python3 benchmark/report_rank_comparison.py \
+            "$RUNNER_TEMP/rank_input.json" "$RUNNER_TEMP/rank_dart.json" "$RUNNER_TEMP/rank_rust.json"
