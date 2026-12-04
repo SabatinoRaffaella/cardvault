@@ -29,6 +29,11 @@ jobs:
           git config remote.origin.partialclonefilter blob:none
           git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$GITHUB_SHA"
           git archive FETCH_HEAD pokemon_card_vault/assets/suggest/dictionary.pkd1 "$PACKAGE_PATH" | tar -xf -
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@651bceb6f9ca583f16b8d75b62c36ded2ae6fc9c # v4.0.0
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
       - name: Build the ARM64 Rust library
         shell: bash
         run: |
