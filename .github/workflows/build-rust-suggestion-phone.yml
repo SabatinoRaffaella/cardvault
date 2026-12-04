@@ -1,0 +1,72 @@
+name: Android suggestion ranking probe
+
+on:
+  push:
+    branches:
+      - codex/rust-app
+    paths:
+      - .github/workflows/build-rust-suggestion-phone.yml
+      - pokemon_card_vault/assets/suggest/dictionary.pkd1
+      - pokemon_card_vault/lib/rebuild/packages/pokoin_suggest/**
+
+permissions:
+  contents: read
+
+jobs:
+  android-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PACKAGE_PATH: pokemon_card_vault/lib/rebuild/packages/pokoin_suggest
+      NDK_VERSION: 28.2.13676358
+    steps:
+      - name: Extract the suggestion package and dictionary
+        shell: bash
+        run: |
+          git init --quiet
+          git remote add origin https://github.com/SabatinoRaffaella/cardvault.git
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$GITHUB_SHA"
+          git archive FETCH_HEAD pokemon_card_vault/assets/suggest/dictionary.pkd1 "$PACKAGE_PATH" | tar -xf -
+      - name: Build the ARM64 Rust library
+        shell: bash
+        run: |
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          if [[ ! -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+            sdkmanager "ndk;$NDK_VERSION"
+          fi
+          rustup target add aarch64-linux-android
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          cargo build --release --lib --target aarch64-linux-android \
+            --manifest-path "$PACKAGE_PATH/benchmark/rust_rank/Cargo.toml"
+      - name: Build the separate Flutter profile APK
+        shell: bash
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          git clone --quiet --depth=1 --branch 3.47.5 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter config --no-analytics
+          probe="$RUNNER_TEMP/rankprobe"
+          flutter create --empty --no-pub --org com.vitologic.pokoin --platforms android "$probe"
+          mkdir -p "$probe/assets" "$probe/pokoin_suggest" "$probe/android/app/src/main/jniLibs/arm64-v8a"
+          cp "$PACKAGE_PATH/benchmark/phone/pubspec.yaml" "$probe/pubspec.yaml"
+          cp "$PACKAGE_PATH/benchmark/phone/main.dart" "$probe/lib/main.dart"
+          cp -r "$PACKAGE_PATH/lib" "$PACKAGE_PATH/pubspec.yaml" "$probe/pokoin_suggest/"
+          cp pokemon_card_vault/assets/suggest/dictionary.pkd1 "$probe/assets/"
+          cp "$PACKAGE_PATH/test/golden/queries.json" "$probe/assets/"
+          cp "$PACKAGE_PATH/benchmark/rust_rank/target/aarch64-linux-android/release/libpokoin_suggestion_rank_bench.so" \
+            "$probe/android/app/src/main/jniLibs/arm64-v8a/"
+          cd "$probe"
+          flutter build apk --profile --target-platform android-arm64
+          apk="build/app/outputs/flutter-apk/app-profile.apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/rankprobe-entries.txt"
+          grep -Fx 'lib/arm64-v8a/libpokoin_suggestion_rank_bench.so' "$RUNNER_TEMP/rankprobe-entries.txt"
+          cp "$apk" "$RUNNER_TEMP/pokoin-ranking-probe-arm64.apk"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: pokoin-ranking-probe-arm64
+          path: ${{ runner.temp }}/pokoin-ranking-probe-arm64.apk
+          if-no-files-found: error
+          retention-days: 7

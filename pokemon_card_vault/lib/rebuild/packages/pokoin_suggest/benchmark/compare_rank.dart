@@ -12,22 +12,12 @@ void main(List<String> args) {
       File('../../../../assets/suggest/dictionary.pkd1').readAsBytesSync(),
       expectedContentHash: bundledDictionaryContentHash);
   final ranker = NameRanker(dictionary);
-  final column = dictionary.names;
   final cases =
       jsonDecode(File('test/golden/queries.json').readAsStringSync()) as List;
   final texts = cases.map((entry) => entry['q'] as String).toList();
   final queries = texts.map(ranker.prepareNameRanking).toList();
-  final rows = [
-    for (var row = 0; row < column.length; row++)
-      [
-        column.compactCodeUnits(row),
-        ranker.rankingRowMetadata(row).flags,
-        ranker.rankingRowMetadata(row).popularity,
-        column.collationRanks[row],
-      ],
-  ];
   File(args[0]).writeAsStringSync(jsonEncode({
-    'rows': rows,
+    'rows': ranker.portableRankingRows(),
     'queries': [
       for (var i = 0; i < queries.length; i++)
         {

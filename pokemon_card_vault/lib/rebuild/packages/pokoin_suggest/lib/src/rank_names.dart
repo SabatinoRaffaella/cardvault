@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'compact_query.dart';
 import 'pkd1.dart';
 import 'prefix_edit_distance.dart';
+import 'rust_rank_stub.dart' if (dart.library.ffi) 'rust_rank_ffi.dart';
 import 'typed_modifiers.dart' as modifiers;
 
 const rankFill = 48;
@@ -45,7 +46,8 @@ class PreparedNameRanking {
 /// Web-compatible name ranking over PKD1 typed columns, without per-row strings
 /// or persistent row objects. Own one instance per dictionary/search engine.
 class NameRanker {
-  NameRanker(this.dictionary, {SuggestColumn? pool, String kind = 'name'})
+  NameRanker(this.dictionary,
+      {SuggestColumn? pool, String kind = 'name', bool useRust = false})
       : _column = pool ?? dictionary.names,
         _kind = kind,
         _flags = Uint16List((pool ?? dictionary.names).length),
@@ -73,6 +75,7 @@ class NameRanker {
       _popularity[row] = math.min(popularityPoints,
           popularityPoints * math.log(1 + prior) / _logPriorRef);
     }
+    if (useRust) _rust = RustNameRanking(portableRankingRows());
   }
 
   final SuggestDictionary dictionary;
@@ -82,6 +85,12 @@ class NameRanker {
   final Float64List _popularity, _scores, _distances;
   final _distance = PrefixDistanceWorkspace();
   final _memo = LinkedHashMap<String, List<RankedName>>();
+  RustNameRanking? _rust;
+
+  void closeRustRanking() {
+    _rust?.close();
+    _rust = null;
+  }
 
   modifiers.TypedModifiers typedModifiers(String query) =>
       modifiers.typedModifiers(query, namePoolHasCompact: namePoolHasCompact);
@@ -153,9 +162,16 @@ class NameRanker {
         bounded: false);
   }
 
-  /// Metadata precomputed once for each row in the name ranking pool.
-  ({int flags, double popularity}) rankingRowMetadata(int row) =>
-      (flags: _flags[row], popularity: _popularity[row]);
+  /// Same prepared dictionary for the native ranker and the standalone benchmark.
+  List<List<Object>> portableRankingRows() => [
+        for (var row = 0; row < _column.length; row++)
+          [
+            _column.compactCodeUnits(row),
+            _flags[row],
+            _popularity[row],
+            _column.collationRanks[row],
+          ],
+      ];
 
   PreparedNameRanking prepareNameRanking(String query, {int fill = rankFill}) =>
       _prepareRanking(
@@ -199,6 +215,14 @@ class NameRanker {
     ) = query;
     if (compact.isEmpty) {
       return const [];
+    }
+    final rust = _rust;
+    if (bounded && rust != null) {
+      return List.unmodifiable(rust
+          .rank(
+              compact.codeUnits, alias.codeUnits, modsMask, matchPoints, limit)
+          .map((hit) => RankedName._(_column, hit.index, hit.distance,
+              hit.withinCap, hit.score, _kind)));
     }
     final cap = maxDistance(compact.length);
     var candidates = _scan(compact, alias, modsMask, matchPoints, cap,

@@ -34,6 +34,10 @@ class LocalSuggestion {
 
 class SuggestionSuperseded implements Exception {}
 
+class _Shutdown {
+  const _Shutdown();
+}
+
 class _Request {
   _Request(this.id, this.query);
   final int id;
@@ -84,13 +88,21 @@ class SuggestionWorker {
   var _nextId = 0;
   var _closed = false;
 
-  static Future<SuggestionWorker> start(Uint8List bytes) async {
+  static Future<SuggestionWorker> start(Uint8List bytes,
+      {bool useRustRanking =
+          const bool.fromEnvironment('POKOIN_RUST_SUGGEST')}) async {
     final worker = SuggestionWorker._();
     worker._replies.listen(worker._receive);
     try {
-      worker._isolate = await Isolate.spawn(_workerMain,
-          (worker._replies.sendPort, TransferableTypedData.fromList([bytes])),
-          onError: worker._replies.sendPort, onExit: worker._replies.sendPort);
+      worker._isolate = await Isolate.spawn(
+          _workerMain,
+          (
+            worker._replies.sendPort,
+            TransferableTypedData.fromList([bytes]),
+            useRustRanking
+          ),
+          onError: worker._replies.sendPort,
+          onExit: worker._replies.sendPort);
       await worker._ready.future.timeout(const Duration(seconds: 15));
       return worker;
     } catch (_) {
@@ -184,7 +196,12 @@ class SuggestionWorker {
       return;
     }
     _closed = true;
-    _isolate?.kill(priority: Isolate.immediate);
+    final commands = _commands;
+    if (commands == null) {
+      _isolate?.kill(priority: Isolate.immediate);
+    } else {
+      commands.send(const _Shutdown());
+    }
     _replies.close();
     final error = StateError('Suggestion worker disposed');
     _active?.fail(error);
@@ -194,16 +211,22 @@ class SuggestionWorker {
   }
 }
 
-void _workerMain((SendPort, TransferableTypedData) bootstrap) {
+void _workerMain((SendPort, TransferableTypedData, bool) bootstrap) {
   final replies = bootstrap.$1;
   try {
     final bytes = bootstrap.$2.materialize().asUint8List();
     final engine = SuggestEngine(
-        decodePkd1(bytes, expectedContentHash: bundledDictionaryContentHash));
+        decodePkd1(bytes, expectedContentHash: bundledDictionaryContentHash),
+        useRustRanking: bootstrap.$3);
     final artistResolver = ArtistQueryResolver(engine.dictionary, engine.names);
     final commands = ReceivePort();
     replies.send(commands.sendPort);
     commands.listen((message) {
+      if (message is _Shutdown) {
+        engine.names.closeRustRanking();
+        commands.close();
+        return;
+      }
       if (message is! _Work) {
         return;
       }
