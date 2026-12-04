@@ -1,0 +1,238 @@
+diff --git a/pokemon_card_vault/lib/rebuild/controller/marketplace_search_controller.dart b/pokemon_card_vault/lib/rebuild/controller/marketplace_search_controller.dart
+index 7921108..ff7241c 100644
+--- a/pokemon_card_vault/lib/rebuild/controller/marketplace_search_controller.dart
++++ b/pokemon_card_vault/lib/rebuild/controller/marketplace_search_controller.dart
+@@ -19,7 +19,11 @@ class MarketplaceSearchController extends ChangeNotifier {
+         _ownsService = service == null,
+         // A caller injecting search also owns optional suggestion wiring.
+         _suggestions = suggestionService ??
+-            (service == null ? MarketplaceSuggestionService() : null),
++            (service == null
++                ? (const bool.fromEnvironment('POKOIN_MARKET_AB')
++                    ? BenchmarkMarketplaceSuggestionService()
++                    : MarketplaceSuggestionService())
++                : null),
+         _ownsSuggestions = suggestionService == null;
+ 
+   MarketplaceSearchService? _service;
+@@ -47,6 +51,9 @@ class MarketplaceSearchController extends ChangeNotifier {
+   int _nextOffset = 0;
+   bool _disposed = false;
+ 
++  BenchmarkMarketplaceSuggestionService get benchmarkSuggestions =>
++      _suggestions! as BenchmarkMarketplaceSuggestionService;
++
+   void setQuery(String query) {
+     if (_disposed || query == _state.query) return;
+     _replace(query: query);
+diff --git a/pokemon_card_vault/lib/rebuild/presentation/marketplace/component/marketplace_search.dart b/pokemon_card_vault/lib/rebuild/presentation/marketplace/component/marketplace_search.dart
+index 6a4fc62..c8cf248 100644
+--- a/pokemon_card_vault/lib/rebuild/presentation/marketplace/component/marketplace_search.dart
++++ b/pokemon_card_vault/lib/rebuild/presentation/marketplace/component/marketplace_search.dart
+@@ -9,6 +9,7 @@ import '../../../controller/cart_controller.dart';
+ import '../atomics/search_card_tile.dart';
+ import 'search_filters.dart';
+ import 'marketplace_suggestions.dart';
++import 'marketplace_rank_benchmark.dart';
+ 
+ class MarketplaceSearch extends StatefulWidget {
+   const MarketplaceSearch(
+@@ -32,6 +33,10 @@ class _MarketplaceSearchState extends State<MarketplaceSearch> {
+   final _input = TextEditingController();
+   final _scroll = ScrollController();
+   final _focus = FocusNode();
++  final _benchmarkField = GlobalKey();
++  final _benchmark = const bool.fromEnvironment('POKOIN_MARKET_AB')
++      ? MarketplaceRankBenchmark()
++      : null;
+ 
+   @override
+   void initState() {
+@@ -39,6 +44,42 @@ class _MarketplaceSearchState extends State<MarketplaceSearch> {
+     widget.controller.addListener(_sync);
+     _sync();
+     _focus.addListener(_focusChanged);
++    if (_benchmark != null) {
++      WidgetsBinding.instance.addPostFrameCallback((_) => _runBenchmark());
++    }
++  }
++
++  Future<void> _runBenchmark() async {
++    try {
++      final benchmark = _benchmark!;
++      EditableTextState? field;
++      void visit(Element element) {
++        if (element is StatefulElement && element.state is EditableTextState) {
++          field = element.state as EditableTextState;
++        } else {
++          element.visitChildren(visit);
++        }
++      }
++
++      await benchmark.run(
++          ready: () async {
++            if (!mounted) return;
++            _focus.requestFocus();
++            await widget.controller.benchmarkSuggestions.warmUp();
++            await Future<void>.delayed(const Duration(milliseconds: 750));
++            _benchmarkField.currentContext!.visitChildElements(visit);
++            if (field == null || !_focus.hasFocus)
++              throw StateError('Marketplace field is not ready');
++          },
++          updateText: (query) => field!.updateEditingValue(TextEditingValue(
++              text: query,
++              selection: TextSelection.collapsed(offset: query.length))),
++          useRust: (value) =>
++              widget.controller.benchmarkSuggestions.useRust = value,
++          mounted: () => mounted);
++    } catch (error, stack) {
++      debugPrint('POKOIN_MARKET_AB_ERROR $error\n$stack');
++    }
+   }
+ 
+   void _focusChanged() {
+@@ -63,12 +104,14 @@ class _MarketplaceSearchState extends State<MarketplaceSearch> {
+ 
+   void _sync() {
+     final query = widget.controller.state.query;
++    _benchmark?.suggestions(query, widget.controller.suggestions);
+     if (_input.text == query) return;
+     _input.value = TextEditingValue(
+         text: query, selection: TextSelection.collapsed(offset: query.length));
+   }
+ 
+   void _changeQuery(String query) {
++    _benchmark?.editing(query);
+     if (_scroll.hasClients) _scroll.jumpTo(0);
+     widget.controller.setQuery(query);
+   }
+@@ -109,6 +152,7 @@ class _MarketplaceSearchState extends State<MarketplaceSearch> {
+                           style: Theme.of(context).textTheme.headlineSmall),
+                       const SizedBox(height: 16),
+                       TextField(
++                        key: _benchmark == null ? null : _benchmarkField,
+                         focusNode: _focus,
+                         controller: _input,
+                         maxLength: 180,
+@@ -135,6 +179,7 @@ class _MarketplaceSearchState extends State<MarketplaceSearch> {
+                         TextFieldTapRegion(
+                             child: MarketplaceSuggestions(
+                                 state: widget.controller.suggestions,
++                                onFirstLocalPaint: _benchmark?.painted,
+                                 maxListHeight: (constraints.maxHeight -
+                                         260 *
+                                             (MediaQuery.textScalerOf(context)
+diff --git a/pokemon_card_vault/lib/rebuild/presentation/marketplace/component/marketplace_suggestions.dart b/pokemon_card_vault/lib/rebuild/presentation/marketplace/component/marketplace_suggestions.dart
+index b9a9fa3..7a4e590 100644
+--- a/pokemon_card_vault/lib/rebuild/presentation/marketplace/component/marketplace_suggestions.dart
++++ b/pokemon_card_vault/lib/rebuild/presentation/marketplace/component/marketplace_suggestions.dart
+@@ -1,5 +1,6 @@
+ import 'package:flutter/material.dart';
+ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
++import 'marketplace_rank_benchmark.dart' show FirstSuggestionPaint;
+ import '../../../model/marketplace_home.dart';
+ import '../../../model/marketplace_suggestions.dart';
+ import '../atomics/suggestion_card_tile.dart';
+@@ -13,12 +14,14 @@ class MarketplaceSuggestions extends StatelessWidget {
+       required this.onOpenCard,
+       required this.onViewAll,
+       this.onPaletteOpen,
++      this.onFirstLocalPaint,
+       this.maxListHeight = 252});
+   final MarketplaceSuggestionsState state;
+   final ValueChanged<LocalSuggestion> onSelected;
+   final ValueChanged<MarketplaceCardPreview> onOpenCard;
+   final void Function(MarketplaceCardPreview card, Color? color)? onPaletteOpen;
+   final VoidCallback onViewAll;
++  final VoidCallback? onFirstLocalPaint;
+   final double maxListHeight;
+ 
+   @override
+@@ -94,7 +97,19 @@ class MarketplaceSuggestions extends StatelessWidget {
+                           scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                           addAutomaticKeepAlives: false,
+                           itemCount: rows.length,
+-                          itemBuilder: (context, index) => rows[index])),
++                          itemBuilder: (context, index) {
++                            final tile = rows[index];
++                            final callback = onFirstLocalPaint;
++                            final firstLocal = state.cards.length +
++                                (state.cardsError ? 1 : 0) +
++                                1;
++                            return callback != null &&
++                                    state.items.isNotEmpty &&
++                                    index == firstLocal
++                                ? FirstSuggestionPaint(
++                                    onPaint: callback, child: tile)
++                                : tile;
++                          })),
+                   TextButton(
+                       onPressed: onViewAll,
+                       child: const Text('Mostra tutti i risultati')),
+diff --git a/pokemon_card_vault/lib/rebuild/service/marketplace_suggestion_service.dart b/pokemon_card_vault/lib/rebuild/service/marketplace_suggestion_service.dart
+index 3b72d4f..a27e19b 100644
+--- a/pokemon_card_vault/lib/rebuild/service/marketplace_suggestion_service.dart
++++ b/pokemon_card_vault/lib/rebuild/service/marketplace_suggestion_service.dart
+@@ -3,9 +3,12 @@ import 'package:pokoin_suggest/pokoin_suggest.dart';
+ import '../provider/suggestion_dictionary_provider.dart';
+ 
+ class MarketplaceSuggestionService {
+-  MarketplaceSuggestionService({SuggestionDictionaryProvider? provider})
+-      : _provider = provider ?? SuggestionDictionaryProvider();
++  MarketplaceSuggestionService(
++      {SuggestionDictionaryProvider? provider, bool? benchmarkRust})
++      : _benchmarkRust = benchmarkRust,
++        _provider = provider ?? SuggestionDictionaryProvider();
+   final SuggestionDictionaryProvider _provider;
++  final bool? _benchmarkRust;
+   Future<SuggestionWorker>? _pending;
+   SuggestionWorker? _worker;
+   bool _disposed = false;
+@@ -15,10 +18,11 @@ class MarketplaceSuggestionService {
+     const rustEnabled =
+         bool.fromEnvironment('POKOIN_RUST_SUGGEST', defaultValue: true);
+     final worker = await SuggestionWorker.start(await _provider.readBundled(),
+-        useRustRanking: rustEnabled &&
+-            !kIsWeb &&
+-            defaultTargetPlatform == TargetPlatform.android,
+-        allowDartFallback: true);
++        useRustRanking: _benchmarkRust ??
++            (rustEnabled &&
++                !kIsWeb &&
++                defaultTargetPlatform == TargetPlatform.android),
++        allowDartFallback: _benchmarkRust == null);
+     if (_disposed) {
+       worker.dispose();
+       throw StateError('Suggestion service disposed');
+@@ -66,3 +70,31 @@ class MarketplaceSuggestionService {
+     _worker?.dispose();
+   }
+ }
++
++class BenchmarkMarketplaceSuggestionService
++    extends MarketplaceSuggestionService {
++  final dart = MarketplaceSuggestionService(benchmarkRust: false);
++  final rust = MarketplaceSuggestionService(benchmarkRust: true);
++  bool useRust = false;
++  MarketplaceSuggestionService get _selected => useRust ? rust : dart;
++
++  @override
++  Future<List<LocalSuggestion>> suggest(String query) =>
++      _selected.suggest(query);
++
++  @override
++  Future<ArtistQuery?> resolveArtist(String query) =>
++      _selected.resolveArtist(query);
++
++  @override
++  Future<void> warmUp() async {
++    await Future.wait([dart.warmUp(), rust.warmUp()]);
++  }
++
++  @override
++  void dispose() {
++    dart.dispose();
++    rust.dispose();
++    super.dispose();
++  }
++}
