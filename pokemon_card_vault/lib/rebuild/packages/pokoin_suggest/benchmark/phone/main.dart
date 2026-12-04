@@ -47,6 +47,7 @@ class _RankingProbeState extends State<RankingProbe> {
         _workers[backend] = worker;
       }
       if (mounted) setState(() => _status = 'Pronto');
+      debugPrintSynchronously('POKOIN_RANK_PHONE_READY');
     } catch (error) {
       _showError(error);
     }
@@ -131,17 +132,28 @@ class _RankingProbeState extends State<RankingProbe> {
           samples[Backend.rust]!.add(rust.visibleUs!);
         }
       }
+      final metrics = {
+        for (final backend in Backend.values)
+          backend: _percentiles(samples[backend]!),
+      };
       final report = {
         'queries': entries.length,
         'mismatches': nonmatching,
         'visiblePairs': samples[Backend.dart]!.length,
-        for (final backend in Backend.values)
-          backend.name: _percentiles(samples[backend]!),
+        for (final backend in Backend.values) backend.name: metrics[backend]!,
       };
       debugPrintSynchronously('POKOIN_RANK_PHONE ${jsonEncode(report)}');
       if (mounted) {
+        String format(Backend backend) {
+          final values = metrics[backend]!;
+          return '${backend.name == 'dart' ? 'Dart' : 'Rust'} · '
+              'mediana ${values['p50Ms']!.toStringAsFixed(2)} ms · '
+              'p95 ${values['p95Ms']!.toStringAsFixed(2)} ms';
+        }
+
         setState(() => _status =
-            '${report['visiblePairs']} confronti, ${report['mismatches']} diversi');
+            '${report['visiblePairs']} confronti, ${report['mismatches']} diversi\n'
+                '${format(Backend.dart)}\n${format(Backend.rust)}');
       }
     } catch (error) {
       _showError(error);
