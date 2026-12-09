@@ -43,6 +43,14 @@ Detail image widgets retain their displayed frame during source updates and
 are keyed by canonical card ID. A theme/palette rebuild with the same provider
 does not recreate the image state or require another download.
 
+Catalog details keep the selected preview's full URL when metadata arrives,
+instead of switching to the metadata URL mid-opening. Collection details keep
+their existing language selection rules. With gapless playback enabled, shared
+thumbnails retain the visible frame while a replacement source is pending;
+the initial load and missing/failed artwork still use the existing placeholder.
+The frame builder tracks whether pixels have already been displayed because
+Flutter resets its frame counter on source updates even with gapless playback.
+
 Search tiles also reuse `CardPaletteSnapshot`, as the home carousel already
 does. On selection it samples only the painted thumbnail and passes the color
 through the presentation callback to `CardDetails.initialColor`. Details keep
@@ -111,6 +119,23 @@ Responses beyond its 5,000-row cap are rejected as incomplete. See
 and the separate host verification of the correction.
 
 ## Verification
+
+Phone check (2026-12-09): installed the updated profile ARM64 APK on realme
+C53 / RMX3760 without clearing app data. Opened both `budew morii` search
+results (English 33/100 and Japanese 35/092) and inspected all 144 extracted
+recording frames, including metadata arrival. Once visible, neither photo
+returned to the placeholder. Existing caches were retained; this was a focused
+visual check, not a cold-cache benchmark or a regression suite. Recording and
+frame captures are local under `build/obsidian/marketplace/phone-check/`.
+The [verification recording](mock/README.md#apertura-dei-risultati-di-ricerca)
+is also versioned in `docs/mock/`; it starts from loaded results and does not
+show the suggestion popup.
+The separate [search-flow demo](mock/README.md#ricerca-con-suggerimenti)
+includes typing, local suggestions, remote version previews, submission and
+opening both cards. Both recordings precede the version-only change to
+`1.3.4+69`; neither demonstrates publishing a listing.
+Installed APK SHA-256:
+`60910002579AA1C12EACBEFF44E45251E0ABD03A44F6B17112574EEE3F733A93`.
 
 `flutter analyze --no-pub lib/rebuild test/rebuild` checks the main checkout.
 `dart test` and `dart analyze` run within the suggestion package.

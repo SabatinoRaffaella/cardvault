@@ -177,6 +177,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       bool showOwnership = false,
       ListingDraft? draft}) async {
     final detailsController = _controller.createCardDetails(card.id);
+    ListingDraft? activeDraft = draft;
     await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => CardDetails(
               preview: card,
@@ -189,9 +190,16 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               ownershipController: showOwnership ? _controller.cardex : null,
               clipboard: _controller.clipboard,
               draftId: draft?.id,
+              onCreateDraft: () async {
+                final created =
+                    await _controller.clipboard.createFromCatalog(card);
+                if (created != null) activeDraft = created;
+                return created?.id;
+              },
               onOpenClipboard: _showClipboard,
-              onDraftLogin:
-                  draft == null ? _showLogin : () => _loginForDraft(draft.id),
+              onDraftLogin: () => activeDraft == null
+                  ? _showLogin()
+                  : _loginForDraft(activeDraft!.id),
               sellerName: _controller.account.session.user?.displayName ??
                   'Pokoin seller',
             )));

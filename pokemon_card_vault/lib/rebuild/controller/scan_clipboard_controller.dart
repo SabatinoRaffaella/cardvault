@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../model/listing_draft.dart';
 import '../model/scanner.dart';
+import '../model/marketplace_home.dart';
 import '../service/scan_clipboard_service.dart';
 
 class ScanClipboardController extends ChangeNotifier {
@@ -113,6 +115,22 @@ class ScanClipboardController extends ChangeNotifier {
 
   Future<bool> importDraft(ListingDraft draft) => _mutate((items) =>
       items.any((d) => d.id == draft.id) ? items : [...items, draft]);
+
+  Future<ListingDraft?> createFromCatalog(MarketplaceCardPreview card) async {
+    final epoch = _epoch;
+    if (!RegExp(r'^[1-9][0-9]{0,17}$').hasMatch(card.id)) return null;
+    final draft = ListingDraft(
+        card: ScannedCard(
+            id: 'local:catalog:${DateTime.now().microsecondsSinceEpoch}:${Random.secure().nextInt(1 << 32)}',
+            cardId: card.id,
+            name: card.name,
+            setName: card.expansion,
+            number: card.number,
+            imageUrl: card.imageUrl));
+    final saved = await _mutate((items) => [...items, draft]);
+    return saved && _current(epoch) ? draft : null;
+  }
+
   Future<bool> edit(String id, ListingDraft Function(ListingDraft) change) =>
       _mutate((items) => [
             for (final item in items)

@@ -40,6 +40,7 @@ class CardDetails extends StatefulWidget {
       this.ownershipController,
       this.clipboard,
       this.draftId,
+      this.onCreateDraft,
       this.onOpenClipboard,
       this.onDraftLogin,
       this.onCheckoutDestinationSelected,
@@ -62,6 +63,7 @@ class CardDetails extends StatefulWidget {
         ownershipController = null,
         clipboard = null,
         draftId = null,
+        onCreateDraft = null,
         onOpenClipboard = null,
         onDraftLogin = null,
         sellerName = 'Pokoin seller',
@@ -77,6 +79,7 @@ class CardDetails extends StatefulWidget {
   final CardexController? ownershipController;
   final ScanClipboardController? clipboard;
   final String? draftId;
+  final Future<String?> Function()? onCreateDraft;
   final VoidCallback? onOpenClipboard, onDraftLogin;
   final String sellerName;
   final ValueChanged<int>? onCheckoutDestinationSelected;
@@ -86,6 +89,29 @@ class CardDetails extends StatefulWidget {
 }
 
 class _CardDetailsState extends State<CardDetails> {
+  String? _createdDraftId;
+  bool _creatingDraft = false;
+  String? get _draftId => widget.draftId ?? _createdDraftId;
+  // Keep the form in its original slot when a catalog draft is created.
+  bool get _listingFirst => widget.draftId != null;
+
+  Future<void> _createDraft() async {
+    if (_creatingDraft) return;
+    setState(() => _creatingDraft = true);
+    try {
+      final id = await widget.onCreateDraft?.call();
+      if (!mounted) return;
+      if (id == null) {
+        _message(widget.clipboard?.error ??
+            'Impossibile salvare la bozza in Clipboard. Riprova.');
+      } else {
+        setState(() => _createdDraftId = id);
+      }
+    } finally {
+      if (mounted) setState(() => _creatingDraft = false);
+    }
+  }
+
   Color? _artworkColor;
   bool _favorite = false;
   String? _condition, _language;
@@ -196,7 +222,7 @@ class _CardDetailsState extends State<CardDetails> {
                       const SizedBox(height: 16),
                       Text(widget.demoCard != null
                           ? 'Prezzi, grafico e offerte sono dati di esempio.'
-                          : widget.draftId != null
+                          : _draftId != null || widget.onCreateDraft != null
                               ? 'Le inserzioni provengono dal marketplace. Puoi pubblicare questa bozza con il pulsante nel modulo.'
                               : 'Le inserzioni provengono dal marketplace. Grafico e modulo di vendita sono dimostrativi.'),
                     ]))));
@@ -309,23 +335,26 @@ class _CardDetailsState extends State<CardDetails> {
         : widget.ownershipController?.detailsOwnershipFor(widget.preview!.id,
             selectedLanguage: _artworkLanguage);
     final selectedPreview = ownership?.selected?.preview;
-    final fallbackUrl = widget.preview?.imageLanguage.isNotEmpty == true &&
-            widget.preview?.imageLanguage == ownership?.selectedLanguage
+    final fallbackUrl = ownership == null &&
+            widget.preview?.fullImageUrl.isNotEmpty == true
         ? widget.preview!.fullImageUrl
-        : ownership?.selectedLanguage == 'EN' &&
-                card?.imageUrl.isNotEmpty == true
-            ? card!.imageUrl
-            : card == null && widget.preview?.fullImageUrl.isNotEmpty == true
-                ? widget.preview!.fullImageUrl
-                : selectedPreview?.imageUrl.isNotEmpty == true
-                    ? selectedPreview!.imageUrl
-                    : selectedPreview?.fullImageUrl.isNotEmpty == true
-                        ? selectedPreview!.fullImageUrl
-                        : card?.imageUrl.isNotEmpty == true
-                            ? card!.imageUrl
-                            : widget.preview?.fullImageUrl.isNotEmpty == true
-                                ? widget.preview!.fullImageUrl
-                                : widget.preview?.imageUrl ?? '';
+        : widget.preview?.imageLanguage.isNotEmpty == true &&
+                widget.preview?.imageLanguage == ownership?.selectedLanguage
+            ? widget.preview!.fullImageUrl
+            : ownership?.selectedLanguage == 'EN' &&
+                    card?.imageUrl.isNotEmpty == true
+                ? card!.imageUrl
+                : card == null && widget.preview?.fullImageUrl.isNotEmpty == true
+                    ? widget.preview!.fullImageUrl
+                    : selectedPreview?.imageUrl.isNotEmpty == true
+                        ? selectedPreview!.imageUrl
+                        : selectedPreview?.fullImageUrl.isNotEmpty == true
+                            ? selectedPreview!.fullImageUrl
+                            : card?.imageUrl.isNotEmpty == true
+                                ? card!.imageUrl
+                                : widget.preview?.fullImageUrl.isNotEmpty == true
+                                    ? widget.preview!.fullImageUrl
+                                    : widget.preview?.imageUrl ?? '';
     final artwork = CardArtworkPanel(
         imageIsFramed: demo == null,
         purchase: widget.controller == null
@@ -410,15 +439,33 @@ class _CardDetailsState extends State<CardDetails> {
                     })),
         onVersions: () =>
             _message('Le altre versioni saranno disponibili prossimamente.'));
-    final Widget composer = widget.draftId != null && widget.clipboard != null
+    final Widget composer = _draftId != null && widget.clipboard != null
         ? DraftListingComposer(
             controller: widget.clipboard!,
-            draftId: widget.draftId!,
+            draftId: _draftId!,
             sellerName: widget.sellerName,
             onLogin: widget.onDraftLogin ?? () {})
-        : CardListingComposer(
-            onPreview: () => _message(
-                'Anteprima pronta. La pubblicazione degli annunci non è ancora disponibile.'));
+        : widget.onCreateDraft != null
+            ? CardDetailsPanel(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                    Text('Vendi la tua carta',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    const Text(
+                        'Prepara una bozza in Clipboard, poi inserisci prezzo e caratteristiche della carta.'),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                        onPressed: _creatingDraft ? null : _createDraft,
+                        icon: const Icon(Icons.add),
+                        label: Text(_creatingDraft
+                            ? 'Salvataggio…'
+                            : 'Prepara listing')),
+                  ]))
+            : CardListingComposer(
+                onPreview: () => _message(
+                    'Anteprima pronta. La pubblicazione degli annunci non è ancora disponibile.'));
     const history = CardPriceHistory();
     final bestDeal = widget.controller == null
         ? CardBestDeal(
@@ -442,10 +489,10 @@ class _CardDetailsState extends State<CardDetails> {
                 onRetry: widget.controller!.retryListings));
     final center =
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (widget.draftId != null) composer,
+      if (_listingFirst) composer,
       history,
       const SizedBox(height: 16),
-      if (widget.draftId == null) composer,
+      if (!_listingFirst) composer,
     ]);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -521,7 +568,7 @@ class _CardDetailsState extends State<CardDetails> {
           return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.draftId != null) ...[
+                if (_listingFirst) ...[
                   composer,
                   const SizedBox(height: 16)
                 ],
@@ -529,7 +576,7 @@ class _CardDetailsState extends State<CardDetails> {
                 const SizedBox(height: 16),
                 history,
                 const SizedBox(height: 16),
-                if (widget.draftId == null) composer,
+                if (!_listingFirst) composer,
                 const SizedBox(height: 16),
                 bestDeal,
               ]);

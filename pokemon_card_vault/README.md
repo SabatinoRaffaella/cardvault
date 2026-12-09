@@ -1,6 +1,28 @@
 # Pokoin Mobile Rebuild
 
-Client Flutter mobile del fork `SabatinoRaffaella/cardvault`, branch `AppMobile`. Versione: **1.3.2+67**; punto di ingresso `lib/rebuild/main_mobile_prototype.dart`.
+Client Flutter mobile del fork `SabatinoRaffaella/cardvault`, branch `AppMobile`. Versione: **1.3.4+69**; punto di ingresso `lib/rebuild/main_mobile_prototype.dart`.
+
+## Aggiornamento 1.3.4 - Ricerca e listing
+
+Aprendo una carta dai risultati, i dettagli mantengono l'URL completo della
+selezione e il frame visibile durante gli aggiornamenti dell'immagine, evitando
+il passaggio foto-segnaposto-foto. Verifica visiva sul realme C53 con entrambe
+le carte della ricerca `budew morii`; cache e dati esistenti conservati.
+
+Prepara listing salva una bozza in Clipboard dai dettagli del catalogo o della
+collezione e apre il modulo esistente senza spostarlo. La bozza viene creata
+solo su richiesta, con quantita 1 e prezzo da inserire; la semplice apertura
+del dettaglio non crea inserzioni e non pubblica annunci.
+
+Documentazione: [ricerca](docs/rebuild-marketplace-search.md),
+[listing e Clipboard](docs/rebuild-scanner.md#prezzo-e-pubblicazione-singola),
+[registrazioni](docs/mock/README.md).
+
+## Aggiornamento 1.3.3 - Wishlist and Rust suggestions
+
+Preferiti delle schede Marketplace e ordinamento dei suggerimenti dei nomi
+tramite Rust su Android ARM64. Analisi in
+[docs/migration/analysis](../docs/migration/analysis).
 
 ## Aggiornamento 1.3.2 — Improved Caching
 

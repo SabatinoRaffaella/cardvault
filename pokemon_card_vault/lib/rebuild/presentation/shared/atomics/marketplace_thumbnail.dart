@@ -4,7 +4,7 @@ import '../../../cache/marketplace_image_cache.dart';
 import '../marketplace_image_url.dart';
 
 /// Cache in memoria e su disco; niente precache dell'intero slider.
-class MarketplaceThumbnail extends StatelessWidget {
+class MarketplaceThumbnail extends StatefulWidget {
   const MarketplaceThumbnail({
     super.key,
     required this.imageUrl,
@@ -28,17 +28,25 @@ class MarketplaceThumbnail extends StatelessWidget {
   final double? decodeLogicalWidth;
 
   @override
+  State<MarketplaceThumbnail> createState() => _MarketplaceThumbnailState();
+}
+
+class _MarketplaceThumbnailState extends State<MarketplaceThumbnail> {
+  bool _hasVisibleFrame = false;
+
+  @override
   Widget build(BuildContext context) {
-    final placeholder = Center(child: Icon(fallbackIcon, size: 40));
-    final uri = marketplaceImageUri(imageUrl);
+    final placeholder = Center(child: Icon(widget.fallbackIcon, size: 40));
+    final uri = marketplaceImageUri(widget.imageUrl);
+    if (uri == null) _hasVisibleFrame = false;
     return SizedBox(
-      width: width,
-      height: height,
+      width: widget.width,
+      height: widget.height,
       child: uri == null
           ? placeholder
           : Image(
               image: ResizeImage.resizeIfNeeded(
-                  ((decodeLogicalWidth ?? width) *
+                  ((widget.decodeLogicalWidth ?? widget.width) *
                           MediaQuery.devicePixelRatioOf(context))
                       .round()
                       .clamp(1, 768),
@@ -46,11 +54,18 @@ class MarketplaceThumbnail extends StatelessWidget {
                   CachedNetworkImageProvider(uri.toString(),
                       cacheManager: MarketplaceImageCache.instance)),
               fit: BoxFit.contain,
-              gaplessPlayback: gaplessPlayback,
-              frameBuilder: (_, child, frame, synchronous) =>
-                  synchronous || frame != null ? child : placeholder,
+              gaplessPlayback: widget.gaplessPlayback,
+              frameBuilder: (_, child, frame, synchronous) {
+                // Image resets its frame counter even when retaining old pixels.
+                if (synchronous || frame != null) {
+                  _hasVisibleFrame = true;
+                } else if (!widget.gaplessPlayback) {
+                  _hasVisibleFrame = false;
+                }
+                return _hasVisibleFrame ? child : placeholder;
+              },
               errorBuilder: (_, __, ___) {
-                onError?.call();
+                widget.onError?.call();
                 return placeholder;
               },
             ),

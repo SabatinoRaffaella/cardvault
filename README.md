@@ -5,6 +5,11 @@ Fork mobile mantenuto in [SabatinoRaffaella/cardvault](https://github.com/Sabati
 Il progetto Flutter vive in `pokemon_card_vault/` e il punto di ingresso è
 `lib/rebuild/main_mobile_prototype.dart`.
 
+La **1.3.4+69 · Search image fix and catalog listings** mantiene visibili le
+immagini quando si aprono i dettagli dai risultati di ricerca e permette di
+preparare una bozza listing dal catalogo o dalla collezione.
+Le registrazioni del flusso sono in [docs/mock](pokemon_card_vault/docs/mock).
+
 La **1.3.3+68 · Wishlist and Rust suggestions** salva i preferiti delle schede
 Marketplace e usa Rust per ordinare i suggerimenti dei nomi su Android ARM64.
 Le misure, il probe e i PDF sono in [docs/migration/analysis](docs/migration/analysis).

@@ -57,6 +57,16 @@ conservarle dopo la chiusura usare Copy to Clipboard.
 
 ## Prezzo e pubblicazione singola
 
+Anche le carte selezionate dal catalogo o dalla collezione consentono di
+preparare un listing: nel dettaglio, Prepara listing salva una nuova bozza in
+Clipboard e apre lo stesso form usato dalle scansioni. Il modulo compare
+nella posizione del pulsante Prepara listing, senza
+spostarsi in cima alla scheda. Per le bozze aperte dalla Clipboard resta in alto.
+Il prezzo iniziale è vuoto, da inserire esplicitamente; quantità iniziale 1. La semplice apertura
+del dettaglio non crea bozze. Un errore di scrittura consente di riprovare
+senza aprire un form non persistito. Il login dalla nuova bozza ospite conserva
+il trasferimento esplicito di quella sola bozza nell'account.
+
 Il dettaglio aperto da Clipboard usa un form dedicato, con modifiche locali
 persistenti e prezzo in PK. La pubblicazione avviene solo premendo Pubblica su
 Pokoin dopo l'accesso, tramite POST /api/marketplace-listings: un oggetto per
