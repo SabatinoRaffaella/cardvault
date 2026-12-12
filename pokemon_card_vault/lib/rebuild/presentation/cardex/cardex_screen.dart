@@ -5,6 +5,8 @@ import 'atomics/collection_listing_button.dart';
 import '../../constants/cardex_album_layout_constants.dart';
 import '../../model/cardex.dart';
 import '../../model/marketplace_home.dart';
+import '../../style/app_theme_icons.dart';
+import '../shared/atomics/themed_icon.dart';
 import 'component/card_album.dart';
 import 'component/collection_notice.dart';
 import 'component/card_album_loading.dart';
@@ -15,10 +17,12 @@ class CardexScreen extends StatelessWidget {
       {super.key,
       required this.controller,
       this.listingActions,
+      this.onOpenFilters,
       required this.onOpen});
   final CardexController controller;
   final ValueChanged<MarketplaceCardPreview> onOpen;
   final CollectionListingController? listingActions;
+  final VoidCallback? onOpenFilters;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -33,6 +37,12 @@ class CardexScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                     Row(children: [
+                      IconButton(
+                          tooltip: 'Espansioni e filtri',
+                          onPressed: onOpenFilters,
+                          icon: const ThemedIcon(
+                              slot: AppThemeIcon.filters,
+                              fallback: Icons.filter_list_rounded)),
                       if (!controller.viewingCollection)
                         Expanded(
                             child: Text(
@@ -59,7 +69,7 @@ class CardexScreen extends StatelessWidget {
                     if (!controller.viewingCollection &&
                         controller.expansion == null)
                       const Text(
-                          'Apri Espansioni in alto, a destra del carrello.'),
+                          'Apri Espansioni dal pulsante filtri qui sopra.'),
                     if (!controller.viewingCollection &&
                         controller.expansion != null) ...[
                       Text(

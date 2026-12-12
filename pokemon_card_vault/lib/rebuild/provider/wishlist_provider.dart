@@ -23,6 +23,15 @@ class WishlistProvider {
 
   DocumentReference<Map<String, dynamic>> _document(String uid) =>
       FirebaseFirestore.instance.collection('user_card_watchlists').doc(uid);
+  Future<Set<String>> readUser(String uid) async {
+    final doc = await _document(uid)
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 15));
+    return (doc.data()?['cardIds'] as List? ?? const [])
+        .whereType<String>()
+        .toSet();
+  }
+
   Stream<Set<String>> watchUser(String uid) => _document(uid).snapshots().map(
       (doc) => (doc.data()?['cardIds'] as List? ?? const [])
           .whereType<String>()

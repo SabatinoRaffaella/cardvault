@@ -15,6 +15,8 @@ class WishlistController extends ChangeNotifier {
   bool loading = true, busy = false;
   String? error;
   bool contains(String id) => _ids.contains(id);
+  Set<String> get ids => Set.unmodifiable(_ids);
+  String? get userId => _uid;
   void start(Stream<String?> userIds) {
     _sessions ??= userIds.listen(_switchUser);
   }

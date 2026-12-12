@@ -85,6 +85,7 @@ class _MobileMarketplacePrototypeAppState
         searchService: widget.searchService,
         suggestionService: widget.suggestionService);
     _controller.cart.start(userIds: _account.watchUserId());
+    _controller.wishlistMonitor.start();
     if (widget.showDiscovery && widget.autoLoadDiscovery) {
       unawaited(_controller.loadDiscovery());
     }

@@ -4,6 +4,13 @@ The bottom bar is Market, Scansiona, Portfolio, Cardex, Profilo. Wallet is now
 inside Profilo, alongside account features; scanning remains an inactive
 Rebuild screen. The existing cart action is preserved.
 
+In Cardex, the expansion/filter drawer opens from the left-hand button in the
+album header, on the same row as the refresh action on the right. The header's
+hint points to this button. Other screens retain their toolbar expansion access.
+The global toolbar ends with a notifications bell after Clipboard; it currently
+opens the diary drawer with Important/Offers categories and the Notification Center.
+Wishlist new-minimum alerts are connected in [version 1.4](rebuild-wishlist-notifications.md).
+
 ## Portfolio: active listings and value history (2026-11-09)
 
 Portfolio now displays only authenticated owner listings with `status=active`

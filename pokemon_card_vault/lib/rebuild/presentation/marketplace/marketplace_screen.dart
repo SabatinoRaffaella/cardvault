@@ -11,6 +11,8 @@ import 'component/marketplace_discovery.dart';
 import 'component/marketplace_search.dart';
 import '../shared/component/marketplace_cart_sheet.dart';
 import '../shared/component/expansion_drawer.dart';
+import '../notifications/notifications.dart';
+import '../wishlist/wishlist_screen.dart';
 import '../shared/component/utility_bar.dart';
 import '../shared/component/themed_page_background.dart';
 import '../scanner/scanner_screen.dart';
@@ -296,19 +298,26 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 );
               },
             ),
-            Builder(
-                builder: (scaffoldContext) => IconButton(
-                      tooltip: 'Espansioni per era',
-                      icon: const ThemedIcon(
-                          slot: AppThemeIcon.filters,
-                          fallback: Icons.filter_list_rounded),
-                      onPressed: () {
-                        _controller.cardex.start();
-                        Scaffold.of(scaffoldContext).openEndDrawer();
-                      },
-                    )),
+            if (_controller.selectedTab != 3)
+              Builder(
+                  builder: (scaffoldContext) => IconButton(
+                        tooltip: 'Espansioni per era',
+                        icon: const ThemedIcon(
+                            slot: AppThemeIcon.filters,
+                            fallback: Icons.filter_list_rounded),
+                        onPressed: () {
+                          _controller.cardex.start();
+                          Scaffold.of(scaffoldContext).openEndDrawer();
+                        },
+                      )),
             ScanClipboardButton(
                 controller: _controller.clipboard, onPressed: _showClipboard),
+            Builder(
+                builder: (bellContext) => IconButton(
+                    tooltip: 'Notifiche',
+                    onPressed: () => showNotificationsSheet(bellContext,
+                        monitor: _controller.wishlistMonitor),
+                    icon: const Icon(Icons.notifications_none_rounded))),
             const SizedBox(width: 8),
           ],
         ),
@@ -332,11 +341,25 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                       controller: _controller.cardex,
                       historyController: _controller.portfolio,
                       onOpen: _showCollectionCard),
-                  3 => CardexScreen(
-                      listingActions: _controller.collectionListing,
-                      controller: _controller.cardex,
-                      onOpen: _showCollectionCard),
+                  3 => Builder(
+                      builder: (scaffoldContext) => CardexScreen(
+                          listingActions: _controller.collectionListing,
+                          controller: _controller.cardex,
+                          onOpenFilters: () {
+                            _controller.cardex.start();
+                            Scaffold.of(scaffoldContext).openEndDrawer();
+                          },
+                          onOpen: _showCollectionCard)),
                   4 => ProfileScreen(
+                      onWishlist: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => WishlistScreen(
+                                  controller: _controller.wishlistMonitor,
+                                  onOpenCard: (id) => _showCatalogCardPreview(
+                                      MarketplaceCardPreview(
+                                          id: id,
+                                          name: 'Carta #$id',
+                                          expansion: ''))))),
                       controller: _controller.profile,
                       onLogin: _showLogin,
                       onPortfolio: () => _controller.selectTab(2),

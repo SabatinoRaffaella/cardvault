@@ -16,9 +16,11 @@ class ProfileScreen extends StatelessWidget {
       required this.onLogin,
       required this.onPortfolio,
       required this.onCardex,
+      this.onWishlist,
       required this.onOpenCard});
   final ProfileController controller;
   final VoidCallback onLogin, onPortfolio, onCardex;
+  final VoidCallback? onWishlist;
   final ValueChanged<String> onOpenCard;
 
   void _open(BuildContext context, String title, Widget body) =>
@@ -91,6 +93,12 @@ class ProfileScreen extends StatelessWidget {
               title: const Text('Il mio Cardex'),
               trailing: const Icon(Icons.chevron_right),
               onTap: onCardex),
+          if (onWishlist != null)
+            ListTile(
+                leading: const Icon(Icons.favorite_outline),
+                title: const Text('Wishlist'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onWishlist),
           if (user != null) ...[
             ListTile(
                 leading: const Icon(Icons.receipt_long_outlined),
@@ -102,16 +110,17 @@ class ProfileScreen extends StatelessWidget {
                         controller: controller,
                         favorites: false,
                         onOpenCard: onOpenCard))),
-            ListTile(
-                leading: const Icon(Icons.favorite_outline),
-                title: const Text('Preferiti'),
-                onTap: () => _open(
-                    context,
-                    'Preferiti',
-                    AccountActivity(
-                        controller: controller,
-                        favorites: true,
-                        onOpenCard: onOpenCard))),
+            if (onWishlist == null)
+              ListTile(
+                  leading: const Icon(Icons.favorite_outline),
+                  title: const Text('Preferiti'),
+                  onTap: () => _open(
+                      context,
+                      'Preferiti',
+                      AccountActivity(
+                          controller: controller,
+                          favorites: true,
+                          onOpenCard: onOpenCard))),
             ListTile(
                 leading: const Icon(Icons.manage_accounts_outlined),
                 title: const Text('Impostazioni account'),

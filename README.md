@@ -5,6 +5,12 @@ Fork mobile mantenuto in [SabatinoRaffaella/cardvault](https://github.com/Sabati
 Il progetto Flutter vive in `pokemon_card_vault/` e il punto di ingresso è
 `lib/rebuild/main_mobile_prototype.dart`.
 
+La **1.4.0+70 · Wishlist System Inception & Notifications** collega la wishlist
+al diario notifiche e ai controlli periodici Android anche senza app aperta.
+Condizione, lingua e frequenza sono configurabili; gli avvisi segnalano solo
+nuovi minimi osservati. Le limitazioni Android e la persistenza locale sono in
+[Wishlist e notifiche](pokemon_card_vault/docs/rebuild-wishlist-notifications.md).
+
 La **1.3.4+69 · Search image fix and catalog listings** mantiene visibili le
 immagini quando si aprono i dettagli dai risultati di ricerca e permette di
 preparare una bozza listing dal catalogo o dalla collezione.

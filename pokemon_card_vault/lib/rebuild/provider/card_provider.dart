@@ -50,7 +50,15 @@ class CardProvider {
   }
 
   Future<List<MarketplaceListing>> fetchListings(String id) async {
-    final data = await _get('/api/marketplace-listings', id, limit: '80');
+    return _listings(id, '80');
+  }
+
+  /// Monitoring needs all returned rows before applying condition/language.
+  Future<List<MarketplaceListing>> fetchWishlistListings(String id) =>
+      _listings(id, '1000');
+
+  Future<List<MarketplaceListing>> _listings(String id, String limit) async {
+    final data = await _get('/api/marketplace-listings', id, limit: limit);
     final rows = data['listings'];
     if (rows is! List) throw const FormatException('Missing listings');
     final unique = <String, MarketplaceListing>{};
