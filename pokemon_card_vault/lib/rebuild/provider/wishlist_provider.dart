@@ -2,8 +2,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class WishlistProvider {
+  WishlistProvider({Future<void> Function()? initialize})
+      : _initialize = initialize ?? Hive.initFlutter;
+  final Future<void> Function() _initialize;
   Future<Box<String>> _guestBox() async {
-    await Hive.initFlutter();
+    await _initialize();
     const name = 'rebuild_wishlist_guest_v1';
     return Hive.isBoxOpen(name)
         ? Hive.box<String>(name)

@@ -11,16 +11,41 @@ import '../provider/wishlist_monitor_provider.dart';
 import '../provider/wishlist_provider.dart';
 
 class WishlistMonitorService {
-  WishlistMonitorService({WishlistMonitorProvider? store})
-      : store = store ?? WishlistMonitorProvider();
+  WishlistMonitorService(
+      {WishlistMonitorProvider? store,
+      WishlistAlertProvider? alerts,
+      CardProvider Function()? cardProvider})
+      : store = store ?? WishlistMonitorProvider(),
+        alerts = alerts ?? WishlistAlertProvider(),
+        _cardProvider = cardProvider ?? (() => CardProvider());
   final WishlistMonitorProvider store;
-  final alerts = WishlistAlertProvider();
+  final WishlistAlertProvider alerts;
+  final CardProvider Function() _cardProvider;
   static Map<String, dynamic> entries(Map s) =>
       Map<String, dynamic>.from(s['entries'] as Map? ?? {});
   static List<dynamic> notices(Map s) =>
       List<dynamic>.from(s['notices'] as List? ?? []);
   static NotificationPreferences preferences(Map s) =>
       NotificationPreferences.fromJson(s['preferences'] as Map? ?? {});
+
+  /// Metadata is independent of offer availability and chart samples.
+  Future<void> hydrateCard(String context, String id) async {
+    final provider = _cardProvider();
+    try {
+      final card = await provider.fetchCard(id);
+      await store.update((s) {
+        if (s['context'] != context) return;
+        final rows = entries(s);
+        final row = rows[id];
+        if (row is! Map) return;
+        row['name'] = card.name;
+        row['image'] = card.imageUrl;
+        s['entries'] = rows;
+      });
+    } finally {
+      provider.dispose();
+    }
+  }
 
   Future<void> sync(String? context, Set<String> ids) async {
     final oldState = await store.read();
@@ -190,7 +215,7 @@ class WishlistMonitorService {
     if (plan == null) return true;
     final revision = plan['revision'];
     final prefs = preferences(plan);
-    final provider = CardProvider();
+    final provider = _cardProvider();
     var success = true;
     try {
       final due = entries(plan)
@@ -253,7 +278,11 @@ class WishlistMonitorService {
             }
             final rows = entries(s);
             if (!rows.containsKey(watch.id)) return;
-            rows[watch.id] = next.toJson();
+            final stored = rows[watch.id] as Map;
+            final updated = next.toJson();
+            if (next.name.isEmpty) updated['name'] = stored['name'] ?? '';
+            if (next.image.isEmpty) updated['image'] = stored['image'] ?? '';
+            rows[watch.id] = updated;
             s['entries'] = rows;
             if (price != null &&
                 watch.minimum != null &&

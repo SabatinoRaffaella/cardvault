@@ -139,7 +139,7 @@ order or payment; shipping and final totals still need an authoritative backend
 quote per seller with current stock/prices. No extra network calls are added
 by grouping, selection or moving the offer selector.
 
-Validation: `test/rebuild/checkout_test.dart` covers seller identity at equal
+Validation: `test/rebuild/checkout/checkout_test.dart` covers seller identity at equal
 prices, variant normalization, cumulative prices, partial selection, stable IDs
 after removal, and cart-to-Checkout at 320/390 logical pixels with 2× text.
 Together with `cart_widget_test.dart`, eight targeted tests passed for the

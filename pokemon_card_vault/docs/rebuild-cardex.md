@@ -588,7 +588,7 @@ are never combined merely because their names match.
   immutable language counts; CardexController owns selection and resets it
   across unknown/account states. Shared artwork/selector/badge widgets are in
   `presentation/shared/`, with palette/font rules in `style/card_ownership_style.dart`.
-- `test/rebuild/card_ownership_test.dart` covers normalization, totals, one
+- `test/rebuild/cardex/card_ownership_test.dart` covers normalization, totals, one
   thumbnail, gray disabled choices, unchanged account data, selection reset,
   corner positions, detail routing, no new API requests, and 320px/200% text.
   All **215** Rebuild tests passed in the isolated harness, matching all **196**
@@ -637,7 +637,7 @@ used the user's browser session, not an administrator account or extracted token
 - Both existing refresh actions reload both sources. No writes, prices,
   purchases, listing-status mutations or backend changes are introduced.
 
-`test/rebuild/inventory_collection_test.dart` covers 2,731 listings over three
+`test/rebuild/cardex/inventory_collection_test.dart` covers 2,731 listings over three
 pages, terminal empty pages, short pages with hasMore, incomplete/overlapping
 responses, owner checks, explicit-link reconciliation, separate same-print
 copies, paused/sold stock, account changes, guest mode, source failure and
@@ -709,16 +709,16 @@ Portfolio now filters active listings and adds account history as described abov
 No collection writes are introduced. Rebuild login and guest mode are
 now connected to the shared Firebase account; see `docs/rebuild-account.md`.
 
-Verification: `test/rebuild/cardex_test.dart` covers DAO contract/errors, zero
+Verification: `test/rebuild/cardex/cardex_test.dart` covers DAO contract/errors, zero
 quantities and exact print IDs, account changes/errors/sign-out, obsolete
 expansion responses, pagination retry/dedupe, guest/owned mobile presentation,
 filters, card selection and five-tab/Profile-Wallet navigation.
-`test/rebuild/card_album_test.dart` covers the private API bearer/owner contract,
+`test/rebuild/cardex/card_album_test.dart` covers the private API bearer/owner contract,
 errors versus empty collections, numeric quantities, mobile/tablet page turning,
 canonical card taps, partial final pages, large text, reduced motion and shrinking
 collections. Live authenticated account verification remains a phone check;
 the production endpoint's anonymous 401 was verified without credentials.
-`test/rebuild/expansion_drawer_test.dart` covers era/alias mapping without
+`test/rebuild/cardex/expansion_drawer_test.dart` covers era/alias mapping without
 dropping unknown API sets, collapsed nesting, era/set search, loading/retry,
 header position after the cart, selection and reuse without duplicate metadata
 requests, no dropdown in Cardex, and 320px layouts at 100%/200% text.

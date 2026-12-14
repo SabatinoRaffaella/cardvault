@@ -20,7 +20,9 @@ class WishlistMonitorProvider {
             .create(recursive: true);
         guard = await openDatabase('${directory.path}/monitor_guard.db',
             singleInstance: false, onConfigure: (db) async {
-          await db.execute('PRAGMA busy_timeout = 10000');
+          // This PRAGMA returns a row. Android execSQL (execute) rejects it
+          // with "Queries can be performed using query or rawQuery only".
+          await db.rawQuery('PRAGMA busy_timeout = 10000');
         });
         final value = await guard.transaction<T>((transaction) async {
           final box = await Hive.openBox<String>('wishlist_monitor_v1',

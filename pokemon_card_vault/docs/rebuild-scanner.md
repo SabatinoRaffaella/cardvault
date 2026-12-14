@@ -127,7 +127,7 @@ nativi ct_id sono raddoppiati per ottenere l'ID pubblico; il Rebuild non importa
   POST singola e GET di riconciliazione autenticate.
 - presentation/shared/component/scan_clipboard_button.dart e scan_clipboard_sheet.dart:
   badge animato e lista; card_details/component/draft_listing_composer.dart: form.
-- test/rebuild/scan_clipboard_test.dart: riapertura reale Hive, isolamento account,
+- test/rebuild/scanner/scan_clipboard_test.dart: riapertura reale Hive, isolamento account,
   errori disco/lettura, modifiche concorrenti, Single/Batch, badge, precompilazione,
   prezzo offline, doppio tocco e riconciliazione dopo risposta persa.
 

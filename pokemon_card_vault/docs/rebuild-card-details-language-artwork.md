@@ -58,7 +58,7 @@ catalogue/supplied preview, not a guessed external URL.
   and unchanged foreground image/palette lifecycle.
 - Shared language/quantity atomics: optional neutral detail styling; existing
   compact collection defaults are preserved.
-- `test/rebuild/card_details_language_artwork_test.dart`: mapping/round-trip,
+- `test/rebuild/card_details/card_details_language_artwork_test.dart`: mapping/round-trip,
   outside corners at normal/2x text, two-way background warming, owned-only
   requests, visible fallback, prepared switching, retry and disposal.
 

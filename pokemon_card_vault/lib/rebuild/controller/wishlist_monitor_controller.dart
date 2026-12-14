@@ -8,12 +8,17 @@ import '../service/wishlist_monitor_service.dart';
 import '../service/notification_preferences_service.dart';
 import 'account_controller.dart';
 import 'wishlist_controller.dart';
+import 'card_price_history_controller.dart';
+import '../service/card_price_history_service.dart';
 
 class WishlistMonitorController extends ChangeNotifier {
   WishlistMonitorController({required this.wishlist, required this.account});
   final WishlistController wishlist;
   final AccountController account;
   final service = WishlistMonitorService();
+  final _priceHistory = CardPriceHistoryService();
+  CardPriceHistoryController createPriceHistory() =>
+      CardPriceHistoryController(service: _priceHistory);
   List<WishlistWatch> watches = [];
   List<AppNotification> notifications = [];
   String? error;
@@ -21,6 +26,7 @@ class WishlistMonitorController extends ChangeNotifier {
   Timer? _timer;
   Future<void> _syncQueue = Future.value();
   String? _signature;
+  String? _sourceContext;
   int _revision = 0;
   void start() {
     if (_started) return;
@@ -63,7 +69,8 @@ class WishlistMonitorController extends ChangeNotifier {
       _signature = null;
       watches = [];
       notifications = [];
-      loading = true;
+      loading = wishlist.loading;
+      error = wishlist.error;
       notifyListeners();
       return;
     }
@@ -74,20 +81,31 @@ class WishlistMonitorController extends ChangeNotifier {
     if (signature == _signature) return;
     _signature = signature;
     final revision = ++_revision;
-    watches = [];
+    final previous = _sourceContext == activeContext
+        ? {for (final watch in watches) watch.id: watch}
+        : <String, WishlistWatch>{};
+    _sourceContext = activeContext;
+    watches = [
+      for (final id in (ids.toList()..sort()))
+        previous[id] ?? WishlistWatch(id: id)
+    ];
     notifications = [];
-    loading = true;
+    // Membership comes from the actual wishlist, never from the price cache.
+    loading = false;
+    error = null;
     notifyListeners();
     _syncQueue = _syncQueue.catchError((Object _) {}).then((_) async {
       if (_disposed || revision != _revision) return;
       await service.sync(activeContext, ids);
       if (!_disposed && revision == _revision) {
         await refresh();
+        unawaited(_hydrateCards(revision));
         unawaited(check());
       }
     }).catchError((Object _) {
       if (!_disposed && revision == _revision) {
         error = 'Impossibile aggiornare il monitoraggio.';
+        _signature = null;
         loading = false;
         notifyListeners();
       }
@@ -103,10 +121,17 @@ class WishlistMonitorController extends ChangeNotifier {
           ? null
           : account.session.user?.id ?? 'guest';
       if (state['context'] != expected) return;
-      watches = WishlistMonitorService.entries(state)
-          .values
-          .map((row) => WishlistWatch.fromJson(row as Map))
-          .toList();
+      final saved = {
+        for (final row in WishlistMonitorService.entries(state).values)
+          if (row is Map)
+            WishlistWatch.fromJson(row).id: WishlistWatch.fromJson(row)
+      };
+      if (!wishlist.loading && wishlist.userId == account.session.user?.id) {
+        watches = [
+          for (final id in (wishlist.ids.toList()..sort()))
+            saved[id] ?? WishlistWatch(id: id)
+        ];
+      }
       notifications = WishlistMonitorService.diary(state);
       loading = false;
       error = null;
@@ -118,6 +143,39 @@ class WishlistMonitorController extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  Future<void> _hydrateCards(int revision) async {
+    final context = _sourceContext;
+    if (context == null) return;
+    final ids = watches
+        .where((w) => w.name.isEmpty || w.image.isEmpty)
+        .map((w) => w.id)
+        .toList();
+    for (var start = 0; start < ids.length; start += 3) {
+      if (_disposed || revision != _revision) return;
+      await Future.wait(ids.skip(start).take(3).map((id) async {
+        try {
+          await service.hydrateCard(context, id);
+        } catch (_) {
+          /* Keep the saved card visible when metadata is offline. */
+        }
+      }));
+      if (_disposed || revision != _revision) return;
+      await refresh();
+    }
+  }
+
+  Future<void> retry() async {
+    if (_disposed || checking) return;
+    if (wishlist.error != null) {
+      wishlist.retry();
+      return;
+    }
+    _signature = null;
+    _sync();
+    await _syncQueue;
+    if (!_disposed) await check(force: true);
   }
 
   Future<void> check({bool force = false}) async {
@@ -173,6 +231,7 @@ class WishlistMonitorController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _priceHistory.dispose();
     wishlist.removeListener(_sync);
     account.removeListener(_sync);
     super.dispose();

@@ -1,3 +1,5 @@
+import '../constants/wishlist_constants.dart';
+
 class WishlistWatch {
   const WishlistWatch(
       {required this.id,
@@ -16,21 +18,43 @@ class WishlistWatch {
   final int? minimum, current, checkedAt, nextCheck;
   final List<({int time, int price})> points;
   final String? error;
-  factory WishlistWatch.fromJson(Map value) => WishlistWatch(
-          id: value['id'] as String,
-          name: value['name'] as String? ?? '',
-          image: value['image'] as String? ?? '',
-          condition: value['condition'] as String? ?? 'NM',
-          language: value['language'] as String? ?? 'EN',
-          minimum: value['minimum'] as int?,
-          current: value['current'] as int?,
-          checkedAt: value['checkedAt'] as int?,
-          nextCheck: value['nextCheck'] as int?,
-          error: value['error'] as String?,
-          points: [
-            for (final p in value['points'] as List? ?? [])
-              (time: (p as Map)['time'] as int, price: p['price'] as int)
-          ]);
+  factory WishlistWatch.fromJson(Map value) {
+    String text(String key, [String fallback = '']) =>
+        value[key] is String ? (value[key] as String).trim() : fallback;
+    int? positive(Object? n) =>
+        n is num && n.isFinite && n.toInt() > 0 ? n.toInt() : null;
+    final rawCondition = text('condition', 'NM').toUpperCase();
+    final rawLanguage = text('language', 'EN').toUpperCase();
+    final validFilters = wishlistConditions.contains(rawCondition) &&
+        wishlistLanguages.contains(rawLanguage);
+    final points = <({int time, int price})>[];
+    if (validFilters && value['points'] is List) {
+      for (final p in value['points'] as List) {
+        if (p is! Map) continue;
+        final time = positive(p['time']), price = positive(p['price']);
+        if (time != null && price != null) {
+          points.add((time: time, price: price));
+        }
+      }
+    }
+    // An invalid old filter starts a fresh baseline, never a comparison against
+    // prices recorded for a different condition/language. Bad chart samples do
+    // not prevent the saved card itself from loading.
+    return WishlistWatch(
+        id: text('id'),
+        name: text('name'),
+        image: text('image'),
+        condition:
+            wishlistConditions.contains(rawCondition) ? rawCondition : 'NM',
+        language: wishlistLanguages.contains(rawLanguage) ? rawLanguage : 'EN',
+        minimum: validFilters ? positive(value['minimum']) : null,
+        current: validFilters ? positive(value['current']) : null,
+        checkedAt: validFilters ? positive(value['checkedAt']) : null,
+        nextCheck: validFilters ? positive(value['nextCheck']) : null,
+        error: value['error'] is String ? value['error'] as String : null,
+        points:
+            points.length > 60 ? points.sublist(points.length - 60) : points);
+  }
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,

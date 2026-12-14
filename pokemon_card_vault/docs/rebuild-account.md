@@ -46,7 +46,7 @@ bounds and layer order are documented in style/dungeon_crawler/README.md.
 No wardrobe/theme tests or harnesses are created or run, per user preference.
 
 Historical validation was intentionally limited, per the user's request, to the single
-`test/rebuild/app_appearance_test.dart` initial-app UI test: default appearance,
+`test/rebuild/appearance/app_appearance_test.dart` initial-app UI test: default appearance,
 guest Profile switch, controller/cart/tab continuity and preserved pushed
 navigation. It passes against current source files using a small direct-import
 runner in the existing `tests/scanner/rebuild-scanner-check-20261019` harness.
@@ -198,7 +198,7 @@ Model/provider/service/controller files are shipping_address.dart,
 account_addresses_provider.dart, shipping_addresses_service.dart and
 shipping_addresses_controller.dart; the screen is
 presentation/profile/shipping_addresses_screen.dart. The nine focused cases in
-test/rebuild/shipping_addresses_test.dart cover CRUD contracts, metadata reads,
+test/rebuild/account/shipping_addresses_test.dart cover CRUD contracts, metadata reads,
 required fields, owner changes, persisted country/manual override, fallback,
 publication ordering, redacted 4xx messages and the phone editor. API writes in
 tests use MockClient; no real address or listing was created during validation.
@@ -207,7 +207,7 @@ static analysis of the modified address/listing files found no issues.
 
 ## Validation
 
-`test/rebuild/account_test.dart` covers Firebase DAO delegation/error mapping,
+`test/rebuild/account/account_test.dart` covers Firebase DAO delegation/error mapping,
 guest-only preference persistence, restored sessions, input validation,
 initialization failures with guest fallback and later login, password reset,
 account-switch stream cancellation and balance clearing, small screens with
@@ -241,7 +241,7 @@ The public OAuth client was verified live; the user's Google account and cloud
 Android fingerprint registration were not accessed or modified.
 
 The subsequent user-supplied JSON integration is covered by
-`test/rebuild/firebase_android_config_test.dart`: native platform options must
+`test/rebuild/account/firebase_android_config_test.dart`: native platform options must
 match the export, the Google token audience must use its matched web OAuth
 client rather than appinvite metadata, and Gradle must process the file for
 `com.vitologic.pokoin`. These configuration tests make no account/database

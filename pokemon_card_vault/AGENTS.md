@@ -148,3 +148,13 @@
   source does not change, deploy, stop or replace those services.
 - Public marketplace IDs are canonical card IDs, never a CardTrader ID in URLs.
   See `docs/marketplace-public-ids.md` before changing card IDs or image URLs.
+
+## Communication language
+
+- User preference, 2026-12-14: write progress updates, final delivery summaries, commit messages and new release notes in English. This does not request translation of app UI strings or historical documentation.
+
+## Feature-based test layout
+
+- User-authorized layout, 2026-12-14: active tests belong in `test/rebuild/<feature>/` (search, cardex, wishlist, and the other groups in `test/README.md`). Previous-client tests belong in `test/legacy/<feature>/`.
+- Preserve shared fixtures in `test/rebuild/fixtures/` and `test/fixtures/`. Update relative imports and current documentation links when moving tests.
+- Preserve test assertions and existing isolated harnesses. The protected cart QA exception remains unchanged. This reorganization does not broaden permission to run unrelated suites.

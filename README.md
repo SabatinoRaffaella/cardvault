@@ -5,6 +5,8 @@ Fork mobile mantenuto in [SabatinoRaffaella/cardvault](https://github.com/Sabati
 Il progetto Flutter vive in `pokemon_card_vault/` e il punto di ingresso è
 `lib/rebuild/main_mobile_prototype.dart`.
 
+**1.4.2+72 — Wishlist API history and local storage fixes** connects the Wishlist chart to the site’s daily sold-price API, keeps the local notification minimum separate, and fixes Android local-storage loading. The 11 Wishlist unit tests pass. Tests are now grouped by feature; see the [test index](pokemon_card_vault/test/README.md).
+
 La **1.4.0+70 · Wishlist System Inception & Notifications** collega la wishlist
 al diario notifiche e ai controlli periodici Android anche senza app aperta.
 Condizione, lingua e frequenza sono configurabili; gli avvisi segnalano solo

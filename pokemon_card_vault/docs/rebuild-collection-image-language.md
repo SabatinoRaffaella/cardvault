@@ -63,7 +63,7 @@ Ready translated previews are passed into details without changing their ID.
   wiring; existing responsive title avoids overflow on narrow screens.
 - model/marketplace_home.dart: explicit local imageLanguage preview hint.
 - presentation/card_details/card_details.dart: route-local language selection.
-- test/rebuild/collection_artwork_test.dart and card_ownership_test.dart:
+- test/rebuild/cardex/collection_artwork_test.dart and card_ownership_test.dart:
   persistence/races, two-request limit, deduplication, cancelled queue, failed
   mappings, disposal, no English metadata flash, fallback, independent details
   and a compact 320px toolbar.
