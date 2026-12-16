@@ -95,6 +95,9 @@ class CheckoutCardStack extends StatelessWidget {
                                               borderRadius:
                                                   BorderRadius.circular(6),
                                               child: MarketplaceThumbnail(
+                                                  surface:
+                                                      ArtworkSurface.checkout,
+                                                  selected: offset == 0,
                                                   imageUrl:
                                                       groups[current + offset]
                                                           .offers

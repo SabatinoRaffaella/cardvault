@@ -28,6 +28,8 @@ class Espansioni extends StatelessWidget {
     return MarketplaceSlider(
       title: 'Nuove espansioni',
       storageKey: 'rebuild-expansioni',
+      tileWidth: width,
+      imageAt: (i) => expansions[i].imageUrl,
       itemCount: expansions.length,
       height: 136 + scale.scale(16) * 2.6 + scale.scale(13) * 1.5,
       emptyText: hasError
@@ -51,6 +53,7 @@ class Espansioni extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: Column(children: [
                   MarketplaceThumbnail(
+                    surface: ArtworkSurface.home,
                     imageUrl: expansion.imageUrl,
                     width: width - 24,
                     height: 88,

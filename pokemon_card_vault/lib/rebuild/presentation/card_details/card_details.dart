@@ -335,26 +335,28 @@ class _CardDetailsState extends State<CardDetails> {
         : widget.ownershipController?.detailsOwnershipFor(widget.preview!.id,
             selectedLanguage: _artworkLanguage);
     final selectedPreview = ownership?.selected?.preview;
-    final fallbackUrl = ownership == null &&
-            widget.preview?.fullImageUrl.isNotEmpty == true
-        ? widget.preview!.fullImageUrl
-        : widget.preview?.imageLanguage.isNotEmpty == true &&
-                widget.preview?.imageLanguage == ownership?.selectedLanguage
+    final fallbackUrl =
+        ownership == null && widget.preview?.fullImageUrl.isNotEmpty == true
             ? widget.preview!.fullImageUrl
-            : ownership?.selectedLanguage == 'EN' &&
-                    card?.imageUrl.isNotEmpty == true
-                ? card!.imageUrl
-                : card == null && widget.preview?.fullImageUrl.isNotEmpty == true
-                    ? widget.preview!.fullImageUrl
-                    : selectedPreview?.imageUrl.isNotEmpty == true
-                        ? selectedPreview!.imageUrl
-                        : selectedPreview?.fullImageUrl.isNotEmpty == true
-                            ? selectedPreview!.fullImageUrl
-                            : card?.imageUrl.isNotEmpty == true
-                                ? card!.imageUrl
-                                : widget.preview?.fullImageUrl.isNotEmpty == true
-                                    ? widget.preview!.fullImageUrl
-                                    : widget.preview?.imageUrl ?? '';
+            : widget.preview?.imageLanguage.isNotEmpty == true &&
+                    widget.preview?.imageLanguage == ownership?.selectedLanguage
+                ? widget.preview!.fullImageUrl
+                : ownership?.selectedLanguage == 'EN' &&
+                        card?.imageUrl.isNotEmpty == true
+                    ? card!.imageUrl
+                    : card == null &&
+                            widget.preview?.fullImageUrl.isNotEmpty == true
+                        ? widget.preview!.fullImageUrl
+                        : selectedPreview?.imageUrl.isNotEmpty == true
+                            ? selectedPreview!.imageUrl
+                            : selectedPreview?.fullImageUrl.isNotEmpty == true
+                                ? selectedPreview!.fullImageUrl
+                                : card?.imageUrl.isNotEmpty == true
+                                    ? card!.imageUrl
+                                    : widget.preview?.fullImageUrl.isNotEmpty ==
+                                            true
+                                        ? widget.preview!.fullImageUrl
+                                        : widget.preview?.imageUrl ?? '';
     final artwork = CardArtworkPanel(
         imageIsFramed: demo == null,
         purchase: widget.controller == null
@@ -416,11 +418,14 @@ class _CardDetailsState extends State<CardDetails> {
                         return MarketplaceThumbnail(
                             key: ValueKey(widget.preview!.id),
                             imageUrl: imageUrl,
+                            surface: ArtworkSurface.detail,
+                            selected: true,
                             gaplessPlayback: true,
                             width: constraints.maxWidth,
                             height: constraints.maxHeight);
                       }
                       return CardArtworkImage(
+                          url: uri.toString(),
                           key: ValueKey(widget.preview!.id),
                           image: ResizeImage.resizeIfNeeded(
                               (constraints.maxWidth *
@@ -568,10 +573,7 @@ class _CardDetailsState extends State<CardDetails> {
           return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_listingFirst) ...[
-                  composer,
-                  const SizedBox(height: 16)
-                ],
+                if (_listingFirst) ...[composer, const SizedBox(height: 16)],
                 artwork,
                 const SizedBox(height: 16),
                 history,

@@ -192,7 +192,16 @@ class ImageCacheRepository extends CacheInfoRepository {
   Future<void> deleteDataFile() => _index.deleteDataFile();
 
   @override
-  Future<CacheObject?> get(String key) => _index.get(key);
+  Future<CacheObject?> get(String key) async {
+    // CacheStore 3.4.0 does not complete its per-key future if get throws.
+    // Treat a failed lookup as a miss, so all waiting widgets can recover.
+    try {
+      return await _index.get(key).timeout(const Duration(seconds: 6));
+    } catch (_) {
+      debugPrint('Image index lookup unavailable.');
+      return null;
+    }
+  }
 
   @override
   Future<List<CacheObject>> getAllObjects() => _index.getAllObjects();

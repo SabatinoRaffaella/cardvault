@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../style/card_color_palette.dart';
+import '../../../cache/artwork_activity.dart';
 
 /// La foto e il campionamento condividono lo stesso ImageProvider/cache Flutter.
 class CardArtworkImage extends StatefulWidget {
   const CardArtworkImage(
-      {super.key, required this.image, required this.onColor});
+      {super.key, required this.image, required this.onColor, this.url});
+  final String? url;
   final ImageProvider image;
   final ValueChanged<Color> onColor;
 
@@ -15,7 +17,10 @@ class CardArtworkImage extends StatefulWidget {
 
 class _CardArtworkImageState extends State<CardArtworkImage> {
   ImageStream? _stream;
-  late final _listener = ImageStreamListener(_onImage, onError: (_, __) {});
+  ArtworkWatch? _watch;
+  late final _listener = ImageStreamListener(_onImage, onError: (_, __) {
+    _watch?.finish();
+  });
   int _generation = 0;
   bool _sampled = false;
 
@@ -35,12 +40,18 @@ class _CardArtworkImageState extends State<CardArtworkImage> {
     final next = widget.image.resolve(createLocalImageConfiguration(context));
     if (next.key == _stream?.key) return;
     _stream?.removeListener(_listener);
+    _watch?.finish(cancelled: true);
+    if (widget.url != null) {
+      _watch = ArtworkActivity.shared
+          .watch(widget.url!, ArtworkSurface.detail, selected: true);
+    }
     _generation++;
     _sampled = false;
     _stream = next..addListener(_listener);
   }
 
   void _onImage(ImageInfo info, bool synchronous) {
+    _watch?.finish();
     if (_sampled) {
       info.dispose();
       return;
@@ -67,6 +78,7 @@ class _CardArtworkImageState extends State<CardArtworkImage> {
 
   @override
   void dispose() {
+    _watch?.finish(cancelled: true);
     _generation++;
     _stream?.removeListener(_listener);
     super.dispose();

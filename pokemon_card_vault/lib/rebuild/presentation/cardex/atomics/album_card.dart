@@ -98,6 +98,7 @@ class AlbumCard extends StatelessWidget {
                       Widget scan(String url, VoidCallback? onError) {
                         if (!artworkOnly) {
                           return MarketplaceThumbnail(
+                              surface: ArtworkSurface.collection,
                               imageUrl: url,
                               onError: onError,
                               width: constraints.maxWidth,
@@ -106,6 +107,7 @@ class AlbumCard extends StatelessWidget {
                         return CardexArtworkWindow(
                             child: LayoutBuilder(
                                 builder: (_, scan) => MarketplaceThumbnail(
+                                    surface: ArtworkSurface.collection,
                                     imageUrl: url,
                                     onError: onError,
                                     decodeLogicalWidth: constraints.maxWidth,

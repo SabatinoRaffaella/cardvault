@@ -89,7 +89,10 @@ class _CheckoutGroupCardState extends State<CheckoutGroupCard> {
                       label: card.name,
                       image: true,
                       child: MarketplaceThumbnail(
-                          imageUrl: card.imageUrl, width: 82, height: 115));
+                          surface: ArtworkSurface.checkout,
+                          imageUrl: card.imageUrl,
+                          width: 82,
+                          height: 115));
                   if (constraints.maxWidth < 300 ||
                       MediaQuery.textScalerOf(context).scale(14) > 20) {
                     return Column(

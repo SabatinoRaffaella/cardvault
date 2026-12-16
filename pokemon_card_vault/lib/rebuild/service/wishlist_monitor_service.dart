@@ -9,17 +9,21 @@ import '../provider/card_provider.dart';
 import '../provider/wishlist_alert_provider.dart';
 import '../provider/wishlist_monitor_provider.dart';
 import '../provider/wishlist_provider.dart';
+import 'card_service.dart';
 
 class WishlistMonitorService {
   WishlistMonitorService(
       {WishlistMonitorProvider? store,
+      CardService? cards,
       WishlistAlertProvider? alerts,
       CardProvider Function()? cardProvider})
-      : store = store ?? WishlistMonitorProvider(),
+      : _cards = cards,
+        store = store ?? WishlistMonitorProvider(),
         alerts = alerts ?? WishlistAlertProvider(),
         _cardProvider = cardProvider ?? (() => CardProvider());
   final WishlistMonitorProvider store;
   final WishlistAlertProvider alerts;
+  final CardService? _cards;
   final CardProvider Function() _cardProvider;
   static Map<String, dynamic> entries(Map s) =>
       Map<String, dynamic>.from(s['entries'] as Map? ?? {});
@@ -30,9 +34,9 @@ class WishlistMonitorService {
 
   /// Metadata is independent of offer availability and chart samples.
   Future<void> hydrateCard(String context, String id) async {
-    final provider = _cardProvider();
+    final provider = _cards == null ? _cardProvider() : null;
     try {
-      final card = await provider.fetchCard(id);
+      final card = await (_cards?.fetchCard(id) ?? provider!.fetchCard(id));
       await store.update((s) {
         if (s['context'] != context) return;
         final rows = entries(s);
@@ -43,7 +47,7 @@ class WishlistMonitorService {
         s['entries'] = rows;
       });
     } finally {
-      provider.dispose();
+      provider?.dispose();
     }
   }
 
@@ -64,6 +68,7 @@ class WishlistMonitorService {
   }
 
   Future<void> _cancelRemoved(Map old) async {
+    if (notices(old).isEmpty) return;
     final latest = await store.read();
     final remaining = notices(latest).map((n) => (n as Map)['id']).toSet();
     for (final n in notices(old)) {
@@ -179,10 +184,30 @@ class WishlistMonitorService {
         _ => value.toUpperCase(),
       };
 
+  static bool hasWork(Map state, DateTime now, {bool force = false}) {
+    final prefs = preferences(state);
+    if ((!prefs.inApp && !prefs.phone) ||
+        (state['leaseUntil'] as int? ?? 0) > now.millisecondsSinceEpoch) {
+      return false;
+    }
+    if (prefs.phone &&
+        notices(state)
+            .any((item) => item is Map && item['phonePending'] == true)) {
+      return true;
+    }
+    return entries(state).values.any((row) =>
+        row is Map &&
+        (force ||
+            row['nextCheck'] is! int ||
+            (row['nextCheck'] as int) <= now.millisecondsSinceEpoch));
+  }
+
   Future<bool> run({bool force = false}) async {
     final initial = await store.read();
     final context = initial['context'] as String?;
-    if (context == null) return true;
+    if (context == null || !hasWork(initial, DateTime.now(), force: force)) {
+      return true;
+    }
     if (context != 'guest') {
       // Refresh membership using the restored Firebase session. Never monitor
       // a previous user's cards or remotely removed cards from a stale mirror.
@@ -201,10 +226,7 @@ class WishlistMonitorService {
     final now = DateTime.now();
     final lease = now.microsecondsSinceEpoch;
     final plan = await store.update<Map<String, dynamic>?>((s) {
-      final prefs = preferences(s);
-      if (s['context'] != context ||
-          (!prefs.inApp && !prefs.phone) ||
-          (s['leaseUntil'] as int? ?? 0) > now.millisecondsSinceEpoch) {
+      if (s['context'] != context || !hasWork(s, now, force: force)) {
         return null;
       }
       s['lease'] = lease;
@@ -240,7 +262,8 @@ class WishlistMonitorService {
           var name = watch.name, image = watch.image;
           if (name.isEmpty) {
             try {
-              final card = await provider.fetchCard(watch.id);
+              final card = await (_cards?.fetchCard(watch.id) ??
+                  provider.fetchCard(watch.id));
               name = card.name;
               image = card.imageUrl;
             } catch (_) {

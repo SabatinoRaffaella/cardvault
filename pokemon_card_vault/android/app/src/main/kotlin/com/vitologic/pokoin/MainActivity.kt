@@ -1,5 +1,6 @@
 package com.vitologic.pokoin
 
+import android.net.ConnectivityManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
@@ -13,6 +14,15 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         volumeControlStream = AudioManager.STREAM_MUSIC
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pokoin.images/network")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "unmetered") {
+                    val network = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                    result.success(network.activeNetwork != null && !network.isActiveNetworkMetered)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "pokoin.scan/engine",

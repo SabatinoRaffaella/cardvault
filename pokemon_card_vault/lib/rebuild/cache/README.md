@@ -11,8 +11,8 @@
 - `marketplace_image_cache.dart`: unica istanza della cache immagini, budget
   di 64.000.000 byte (64 MB) di contenuto e massimo 240 immagini indicizzate;
   rimozione delle immagini non utilizzate per 30 giorni. La home cerca subito
-  in cache le prime due miniature per carosello. Le altre vengono richieste
-  quando diventano visibili. I download partono solo per i widget visibili.
+  in cache le prime due miniature per carosello. Sulle reti Android non a
+  consumo, a coda libera, può anticipare una miniatura nella direzione di scorrimento.
   Il manager consente al massimo 2 download contemporanei. La cache è condivisa
   da ricerca/suggerimenti, caroselli, dettaglio, Cardex, scanner e carrello:
   il limite dei 12 metadati dei caroselli non è il limite delle immagini.
@@ -28,6 +28,10 @@
   memoria, così una successiva visualizzazione può riscaricare l'immagine.
   Se la rimozione fisica fallisce conserva il record per riprovare.
   Non apre né modifica Hive, Firestore, quantità, offerte o file dello scanner.
+- `artwork_queue.dart` shares pending transfers by URL and prioritizes selected
+  Checkout and detail images, then other visible tiles. `artwork_activity.dart`
+  coordinates idle work and the private five-second stall log. See the
+  [loading and diagnostics guide](../../../docs/rebuild-discovery-loading.md).
 - `collection_artwork_cache.dart`: fino a 200 manifest pubblici delle scansioni
   delle carte effettivamente viste, conservati 7 giorni. Evita le GET per carta
   al riavvio quando il manifest salvato è valido; non memorizza errori o prezzi.

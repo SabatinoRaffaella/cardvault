@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'controller/marketplace_controller.dart';
+import 'cache/artwork_activity.dart';
 import 'presentation/marketplace/marketplace_screen.dart';
 import 'service/marketplace_home_service.dart';
 import 'service/card_service.dart';
@@ -55,7 +56,7 @@ class MobileMarketplacePrototypeApp extends StatefulWidget {
 
 /// Composition root: crea il controller e ne gestisce il ciclo di vita.
 class _MobileMarketplacePrototypeAppState
-    extends State<MobileMarketplacePrototypeApp> {
+    extends State<MobileMarketplacePrototypeApp> with WidgetsBindingObserver {
   final _appearance = AppAppearanceController();
   final _wardrobe = WardrobeController();
   late MarketplaceController _controller;
@@ -66,9 +67,15 @@ class _MobileMarketplacePrototypeAppState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_appearance.load());
     unawaited(_wardrobe.load());
     _createController();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    ArtworkActivity.shared.setForeground(state == AppLifecycleState.resumed);
   }
 
   void _createController() {
@@ -121,6 +128,7 @@ class _MobileMarketplacePrototypeAppState
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _appearance.dispose();
     _wardrobe.dispose();
     _controller.dispose();

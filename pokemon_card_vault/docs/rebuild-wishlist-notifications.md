@@ -10,6 +10,15 @@ The monitor reads the existing public marketplace-listings API (up to 1000 retur
 
 ## Storage and lifecycle
 
+From 1.4.3+73 the foreground Wishlist uses the same public card service as Cart,
+Cardex and card details. An in-flight card lookup and the five-minute card cache
+are shared by card ID. The 1,000-row price check stays separate from the
+80-row shopper listing request. WorkManager has its own isolate and shares the
+monitor lease through storage. Runs without due work or pending phone deliveries
+skip remote membership checks and lease writes. When work is due, signed-in
+membership is still verified before retrieving offers. The 30-second UI poll
+checks the Hive file timestamp and size before reopening an unchanged snapshot.
+
 Hive holds a device-local snapshot: monitored card IDs, selected filters, the lifetime minimum, current offer, last/next check, at most 60 observation points per card and at most 100 alert records. A short SQLite transaction is used only as a cross-engine/process mutex while opening, updating and closing Hive. Dart File.lock alone cannot serialize isolates on Android. Reads do not rewrite unchanged snapshots.
 
 Account watchlists are re-read from Firestore using the restored Firebase session before a background check. Account mismatch skips work. Logout or account changes clear the previous account's local observations and diary. Filter changes start a new baseline. Removed cards lose their local observations and associated diary alerts, and existing corresponding Android alerts are cancelled. Schedule preferences remain device-wide. No Firebase credentials or API keys are copied into Hive.

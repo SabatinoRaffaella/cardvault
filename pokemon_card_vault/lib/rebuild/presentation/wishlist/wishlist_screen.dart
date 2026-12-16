@@ -5,10 +5,32 @@ import '../shared/atomics/marketplace_thumbnail.dart';
 import '../shared/price_format.dart';
 import 'component/wishlist_price_history.dart';
 
-class WishlistScreen extends StatelessWidget {
+class WishlistScreen extends StatefulWidget {
   const WishlistScreen({super.key, required this.controller, this.onOpenCard});
   final WishlistMonitorController controller;
   final ValueChanged<String>? onOpenCard;
+  @override
+  State<WishlistScreen> createState() => _WishlistScreenState();
+}
+
+class _WishlistScreenState extends State<WishlistScreen> {
+  WishlistMonitorController get controller => widget.controller;
+  ValueChanged<String>? get onOpenCard => widget.onOpenCard;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) controller.setWishlistVisible(true);
+    });
+  }
+
+  @override
+  void dispose() {
+    controller.setWishlistVisible(false);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: const Text('Wishlist'), actions: [
@@ -65,6 +87,8 @@ class WishlistScreen extends StatelessWidget {
                                                 ? null
                                                 : () => onOpenCard!(watch.id),
                                             child: MarketplaceThumbnail(
+                                                surface:
+                                                    ArtworkSurface.wishlist,
                                                 imageUrl: watch.image,
                                                 width: 76,
                                                 height: 106)),

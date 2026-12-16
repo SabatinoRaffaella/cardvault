@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../cache/artwork_activity.dart';
 
 import '../model/card.dart';
 import '../model/account.dart';
@@ -71,7 +72,10 @@ class MarketplaceController extends ChangeNotifier {
   late final WishlistController wishlist = WishlistController()
     ..start(account.watchUserId());
   late final WishlistMonitorController wishlistMonitor =
-      WishlistMonitorController(wishlist: wishlist, account: account);
+      WishlistMonitorController(
+          wishlist: wishlist,
+          account: account,
+          cards: _cardService ??= CardService());
   final ProfileService? _profileService;
   late final ProfileController profile =
       ProfileController(account: account, service: _profileService);
@@ -100,26 +104,26 @@ class MarketplaceController extends ChangeNotifier {
   String? _expansion;
   int _selectedTab = 0;
   StreamSubscription<String?>? _collectionPrefetch;
-  Timer? _collectionPrefetchDelay;
+  VoidCallback? _cancelCollectionPrefetch;
 
   /// Called after the app's first visible frame. The normal owner read is
   /// shared by both tabs; no second preview endpoint/pagination path is mixed in.
   void startCollectionPrefetch() {
     if (_disposed || _collectionPrefetch != null) return;
     _collectionPrefetch = account.watchUserId().listen((uid) {
-      _collectionPrefetchDelay?.cancel();
+      _cancelCollectionPrefetch?.call();
       if (uid == null || uid.isEmpty) return;
-      _collectionPrefetchDelay = Timer(const Duration(seconds: 1), () {
-        _collectionPrefetchDelay = null;
+      _cancelCollectionPrefetch = ArtworkActivity.shared.whenIdle(() {
+        _cancelCollectionPrefetch = null;
         if (_disposed ||
             account.session.status != AccountStatus.authenticated ||
             account.session.user?.id != uid) {
           return;
         }
         cardex.start(loadCatalog: false);
-      });
+      }, deadline: const Duration(seconds: 3));
     }, onError: (Object _) {
-      _collectionPrefetchDelay?.cancel();
+      _cancelCollectionPrefetch?.call();
     });
   }
 
@@ -157,7 +161,7 @@ class MarketplaceController extends ChangeNotifier {
     if (_selectedTab == tab) return;
     _selectedTab = tab;
     if (tab == 2 || tab == 3) {
-      _collectionPrefetchDelay?.cancel();
+      _cancelCollectionPrefetch?.call();
       cardex.start(loadCatalog: tab == 3);
     }
     if (tab == 2) portfolio.start();
@@ -190,8 +194,11 @@ class MarketplaceController extends ChangeNotifier {
       isLoading: true,
     );
     final service = _homeService ??= MarketplaceHomeService();
-    _pendingDiscovery = _loadDiscovery(service, forceRefresh)
-        .whenComplete(() => _pendingDiscovery = null);
+    final finished = ArtworkActivity.shared.beginDiscovery();
+    _pendingDiscovery = _loadDiscovery(service, forceRefresh).whenComplete(() {
+      _pendingDiscovery = null;
+      finished();
+    });
     return _pendingDiscovery!;
   }
 
@@ -226,7 +233,7 @@ class MarketplaceController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _collectionPrefetchDelay?.cancel();
+    _cancelCollectionPrefetch?.call();
     unawaited(_collectionPrefetch?.cancel());
     portfolio.dispose();
     collectionListing.dispose();

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../cache/artwork_activity.dart';
+import '../service/card_service.dart';
 import '../model/account.dart';
 import '../model/app_notification.dart';
 import '../model/wishlist_watch.dart';
@@ -12,10 +14,12 @@ import 'card_price_history_controller.dart';
 import '../service/card_price_history_service.dart';
 
 class WishlistMonitorController extends ChangeNotifier {
-  WishlistMonitorController({required this.wishlist, required this.account});
+  WishlistMonitorController(
+      {required this.wishlist, required this.account, CardService? cards})
+      : service = WishlistMonitorService(cards: cards);
   final WishlistController wishlist;
   final AccountController account;
-  final service = WishlistMonitorService();
+  final WishlistMonitorService service;
   final _priceHistory = CardPriceHistoryService();
   CardPriceHistoryController createPriceHistory() =>
       CardPriceHistoryController(service: _priceHistory);
@@ -24,6 +28,11 @@ class WishlistMonitorController extends ChangeNotifier {
   String? error;
   bool loading = true, checking = false, _disposed = false, _started = false;
   Timer? _timer;
+  VoidCallback? _cancelDeferred;
+  bool _wishlistVisible = false;
+  bool _forceNextSync = false;
+  bool _needsCheck = true;
+  late final Future<void> _ready;
   Future<void> _syncQueue = Future.value();
   String? _signature;
   String? _sourceContext;
@@ -31,20 +40,18 @@ class WishlistMonitorController extends ChangeNotifier {
   void start() {
     if (_started) return;
     _started = true;
+    _ready = _initialize();
     wishlist.addListener(_sync);
     account.addListener(_sync);
     _sync();
-    _timer = Timer.periodic(
-        const Duration(seconds: 30), (_) => unawaited(refresh()));
-    unawaited(_initialize());
+    _timer = Timer.periodic(const Duration(seconds: 30),
+        (_) => unawaited(refresh(ifChanged: true)));
   }
 
   Future<void> _initialize() async {
     try {
       await NotificationPreferencesService().load();
       await WishlistBackgroundService.start();
-      await _syncQueue;
-      if (!_disposed) await check();
     } catch (_) {
       if (!_disposed) {
         error = 'Monitoraggio non disponibile. Riprova.';
@@ -52,6 +59,24 @@ class WishlistMonitorController extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  void setWishlistVisible(bool visible) {
+    _wishlistVisible = visible;
+    if (visible && _cancelDeferred != null) {
+      _cancelDeferred!();
+      _cancelDeferred = null;
+      _startMonitoring(_revision);
+    }
+  }
+
+  void _startMonitoring(int revision) {
+    if (_disposed || revision != _revision || _sourceContext == null) return;
+    _cancelDeferred = null;
+    final force = _forceNextSync;
+    _forceNextSync = false;
+    unawaited(_hydrateCards(revision));
+    if (force || _needsCheck) unawaited(check(force: force));
   }
 
   void _sync() {
@@ -65,6 +90,8 @@ class WishlistMonitorController extends ChangeNotifier {
         wishlist.userId == session.user?.id;
     final ids = ready ? wishlist.ids : <String>{};
     if (context != null && !ready) {
+      _cancelDeferred?.call();
+      _cancelDeferred = null;
       ++_revision;
       _signature = null;
       watches = [];
@@ -79,12 +106,15 @@ class WishlistMonitorController extends ChangeNotifier {
     final activeContext = ready ? context : null;
     final signature = '$activeContext:${(ids.toList()..sort()).join(',')}';
     if (signature == _signature) return;
+    _cancelDeferred?.call();
+    _cancelDeferred = null;
     _signature = signature;
     final revision = ++_revision;
     final previous = _sourceContext == activeContext
         ? {for (final watch in watches) watch.id: watch}
         : <String, WishlistWatch>{};
     _sourceContext = activeContext;
+    _needsCheck = true;
     watches = [
       for (final id in (ids.toList()..sort()))
         previous[id] ?? WishlistWatch(id: id)
@@ -99,8 +129,15 @@ class WishlistMonitorController extends ChangeNotifier {
       await service.sync(activeContext, ids);
       if (!_disposed && revision == _revision) {
         await refresh();
-        unawaited(_hydrateCards(revision));
-        unawaited(check());
+        await _ready;
+        if (_disposed || revision != _revision || activeContext == null) return;
+        if (_wishlistVisible || _forceNextSync) {
+          _startMonitoring(revision);
+        } else {
+          _cancelDeferred = ArtworkActivity.shared.whenIdle(
+              () => _startMonitoring(revision),
+              deadline: const Duration(seconds: 3));
+        }
       }
     }).catchError((Object _) {
       if (!_disposed && revision == _revision) {
@@ -112,20 +149,23 @@ class WishlistMonitorController extends ChangeNotifier {
     });
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool ifChanged = false}) async {
     final revision = _revision;
     try {
+      if (ifChanged && (checking || !await service.store.hasChanges())) return;
       final state = await service.store.read();
       if (_disposed || revision != _revision) return;
       final expected = !account.session.canBrowse
           ? null
           : account.session.user?.id ?? 'guest';
       if (state['context'] != expected) return;
-      final saved = {
-        for (final row in WishlistMonitorService.entries(state).values)
-          if (row is Map)
-            WishlistWatch.fromJson(row).id: WishlistWatch.fromJson(row)
-      };
+      _needsCheck = WishlistMonitorService.hasWork(state, DateTime.now());
+      final saved = <String, WishlistWatch>{};
+      for (final row
+          in WishlistMonitorService.entries(state).values.whereType<Map>()) {
+        final watch = WishlistWatch.fromJson(row);
+        saved[watch.id] = watch;
+      }
       if (!wishlist.loading && wishlist.userId == account.session.user?.id) {
         watches = [
           for (final id in (wishlist.ids.toList()..sort()))
@@ -173,9 +213,9 @@ class WishlistMonitorController extends ChangeNotifier {
       return;
     }
     _signature = null;
+    _forceNextSync = true;
     _sync();
     await _syncQueue;
-    if (!_disposed) await check(force: true);
   }
 
   Future<void> check({bool force = false}) async {
@@ -230,6 +270,7 @@ class WishlistMonitorController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cancelDeferred?.call();
     _timer?.cancel();
     _priceHistory.dispose();
     wishlist.removeListener(_sync);

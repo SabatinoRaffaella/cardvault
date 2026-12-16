@@ -37,6 +37,8 @@ class TopSellers extends StatelessWidget {
     return MarketplaceSlider(
       title: 'Articoli più venduti',
       storageKey: 'rebuild-top-sellers',
+      tileWidth: width,
+      imageAt: (i) => cards[i].imageUrl,
       itemCount: cards.length,
       height: 196 +
           scale.scale(16) * 2.6 +
@@ -58,7 +60,10 @@ class TopSellers extends StatelessWidget {
               key: ValueKey(card.id),
               enabled: card.imageUrl.isNotEmpty && onPaletteSelected != null,
               thumbnail: MarketplaceThumbnail(
-                  imageUrl: card.imageUrl, width: width - 24, height: 144),
+                  surface: ArtworkSurface.home,
+                  imageUrl: card.imageUrl,
+                  width: width - 24,
+                  height: 144),
               onSelected: (color) {
                 final select = onPaletteSelected;
                 if (select == null) {

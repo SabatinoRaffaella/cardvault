@@ -63,14 +63,52 @@ approximately sixteen seconds.
   origins and paths retain their previous resolution behavior.
 - `cache/marketplace_image_cache.dart` uses one disk manager. As each rail
   becomes available, `MarketplaceDiscovery` looks up its first two thumbnails
-  in the local cache. Remaining thumbnails are requested as their tiles become
-  visible. Only visible tiles trigger network requests, with at most two
-  simultaneous downloads.
+  in the local cache. The image queue accepts at most two simultaneous downloads.
+  Visible tiles request their artwork immediately. On an unmetered Android
+  connection an idle rail can also prepare the next tile in the scroll direction.
   The index opens independently of maintenance, which checks for orphan files
   and trims the cache in the background. Image files survive normal restarts
   under `rebuild-cache/images/`, with a 64 MB and 240 object budget and a
   30-day unused-file retention period. Metadata resides under
   `rebuild-cache/metadata/`. The storage providers live in `provider/cache/`.
+
+## Adaptive loading and stall diagnostics · 1.4.3+73
+
+Disk hits bypass the download queue. Each available slot goes first to selected
+Checkout or detail art, then other visible images, then background work. Equal
+priorities keep arrival order. In-flight downloads finish normally. Callers
+waiting on the same image URL share the transfer even at different decode sizes.
+An HTTP attempt has a 15-second deadline. A visible image gets one retry after
+a transient failure. A failed thumbnail offers a manual retry where the caller
+has no custom fallback.
+
+Automatic collection loading and foreground Wishlist work wait for 180 ms of
+quiet after discovery and image loading, with a three-second cap. Opening the
+relevant screen bypasses that wait. Speculative carousel loading has no deadline
+and rechecks the route, scroll position and load before starting a transfer.
+
+After five foreground seconds without a first image frame, a pending view
+records one event in the private file
+`files/rebuild-cache/metadata/artwork-stalls-v1.json`. The newest 50 events
+stay on the phone. They include UTC time, screen, selected state, last load
+stage, elapsed times, queue counts and local monitor activity. They omit URLs,
+card and account identifiers, and cart contents. Multiple views can wait on
+one transfer. Event counts therefore measure waiting views, not HTTP requests.
+For a connected profile build, read the file with
+`adb shell run-as com.vitologic.pokoin cat files/rebuild-cache/metadata/artwork-stalls-v1.json`.
+The file is created on the first stall. Compare the stage and queue counts
+with the reported time before attributing a delay to the network or storage.
+
+On 16 December 2026 the ARM64 profile APK was installed in place on the
+Realme RMX3760 and its SHA-256 matched the build. All 12 focused Checkout
+checks passed, including controlled queue contention and the five-second timer.
+Home, a carousel swipe and the Espeon Checkout stack displayed cached images.
+The swipe and Checkout navigation produced no additional observed Pokoin
+image requests. No stall was recorded on this run. Two distinct card openings
+each issued one detail and one listings request. Details returned HTTP 502
+twice and listings returned 502 and 500 in 97–106 ms. These fast errors can
+explain a retry prompt. They do not establish the cause of the earlier
+intermittent image delay.
 
 ## Startup diagnostics and restored automatic loading — 2026-10-09
 
@@ -106,7 +144,7 @@ The temporary manual startup mode remains available by explicitly passing
 | --- | --- | --- |
 | Explicit diagnostic manual mode before pressing load | 0 | 0 |
 | Automatic startup with a complete saved snapshot under five minutes old | 0 | Cache lookup; network only if image absent/stale |
-| Cold/stale automatic startup | 2; at most one compatibility fallback for other failures such as malformed data/404 | Built viewport tiles; at most 2 simultaneous downloads |
+| Cold/stale automatic startup | 2; at most one compatibility fallback for other failures such as malformed data/404 | Visible tiles and optional idle look-ahead, up to 2 simultaneous downloads |
 | 401/403/429/5xx metadata failure | 2; no same-host home fallback | No images for a failed empty rail |
 | Concurrent load/retry during pending discovery | Shares those requests | Shares the image manager |
 

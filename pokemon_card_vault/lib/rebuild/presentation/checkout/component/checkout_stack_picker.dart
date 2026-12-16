@@ -60,6 +60,8 @@ class CheckoutStackPicker extends StatelessWidget {
             ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: MarketplaceThumbnail(
+                    surface: ArtworkSurface.checkout,
+                    selected: true,
                     imageUrl: current.offers.first.card.imageUrl,
                     width: 40,
                     height: 56)),

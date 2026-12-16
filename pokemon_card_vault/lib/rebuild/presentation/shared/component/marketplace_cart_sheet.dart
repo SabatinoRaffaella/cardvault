@@ -101,6 +101,7 @@ class MarketplaceCartSheet extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   MarketplaceThumbnail(
+                                      surface: ArtworkSurface.cart,
                                       imageUrl: item.card.imageUrl,
                                       width: 48,
                                       height: 68),
