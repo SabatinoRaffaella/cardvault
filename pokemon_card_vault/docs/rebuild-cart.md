@@ -29,6 +29,103 @@ useful for isolated UI and existing demo tests. Injected services remain caller-
 
 ## Grouped Checkout review
 
+### 1.4.3: Full Checkout Flow preview
+
+Build `1.4.3+74` adds an English **Delivery & payment** sheet with collapsible
+address, shipping and payment sections. Choosing an option collapses its section;
+the EUR total and **Review payment** button remain outside the scrolling options.
+The local review shows the selected offers, sellers, address and estimated totals.
+**Confirm payment is disabled**: no order, inventory reservation, Stripe session,
+card collection or payment finalization is performed. This is a source update to
+the mobile fork, with a local APK and no GitHub release/tag.
+
+Shipping uses the same public read-only route observed in the web checkout:
+`GET /api/marketplace-shipping-options?fromCountry=IT&toCountry=IT&cards=1`,
+with optional `toZip`. On 17 December 2026 its Italy-to-Italy response offered
+untracked Posta Ordinaria at 130 EUR cents and tracked InPost at 499 EUR cents.
+Those prices are fetched, not hardcoded. The response identifies seeded estimates;
+the site separately uses an authenticated checkout-quote endpoint before payment.
+The mobile preview does not call that final quote or create-order endpoints.
+
+Selected copies are grouped into parcels by stable seller UID/ID and origin
+country. Equal seller display names never merge parcels. A route/count/postcode
+request can be shared by multiple parcels, while its shipping charge is counted
+once for each seller parcel. Tracked/untracked choices are available only when
+every parcel supports the service; missing seller identity, invalid routes or
+failed quotes never become free shipping. Like the current site, untracked is
+limited to item totals up to €20.00. Pokoin Flex is shown as coming soon.
+
+Item conversion is the explicitly approved **preview rate: 200 PKN = €1**,
+not an authoritative live EUR quote. Each selected offer line is rounded to
+integer EUR cents before summing with API shipping cents. The UI labels the
+conversion and estimated total. Cart prices and saved quantities retain their
+original PKN values. No additional fees/taxes are inferred for this preview.
+
+`CheckoutShippingProvider` validates EUR amounts and echoed route/count;
+`CheckoutShippingService` owns parcel grouping, deduplication and a five-minute,
+64-entry memory cache. A global two-request limit, 280 ms debounce and generation
+guards bound quote work. No automatic retry loop is used. Selection, address,
+quantity and account changes invalidate displayed quotes immediately; logout
+clears payment selection/cache and late responses cannot restore another session.
+Opening options/review refreshes expired estimates. Quotes are not persisted.
+
+Validation: all **27 Checkout tests** pass, including shipping parsing, seller
+charges, cache reuse, EUR arithmetic, unavailable routes, account isolation and
+the complete local review at 320 logical pixels with 200% text. Rebuild source
+and Checkout test analysis report no issues. Logs use `build/qa/checkout/`;
+the protected historical cart QA remains untouched. Device checks for live Maps
+authorization and actual shipping routes remain separate from mocked flow checks.
+
+### Delivery addresses and optional embedded map
+
+The compass at the top right opens the Delivery menu. Marketplace and card
+details inject `profile.addresses`, the same account-owned address book used by
+Profile. Radio selection is temporary to this Checkout route: it starts from the
+saved default (otherwise the first address), follows edits, falls back after
+deletion, and clears on logout/account changes. Selecting a radio does not write
+the account default or add address data to Hive/the cart. The selected address
+appears in the Checkout summary; order submission is still outside this review.
+
+Add/edit uses `presentation/shared/component/shipping_address_editor.dart` in
+both Profile and Checkout. All fields remain manually editable. The optional
+210-pixel Google Map supports tapping and dragging a pin; **Usa questo punto**
+explicitly copies available postal fields, preserving recipient, phone, apartment,
+label and default status. Saving still uses the encrypted account-address API;
+coordinates are temporary and are not added to that API's payload.
+
+The shared form groups personal details separately from delivery details. Name/
+phone, street/postcode and city/country use compact rows when width and text size
+allow, otherwise they stack. Optional label/apartment fields are expandable;
+character limits remain enforced without displaying counters below every field.
+
+Android Maps setup: enable Maps SDK for Android in a billing-enabled Google Cloud
+project and restrict its API key to `com.vitologic.pokoin`, the signing certificate
+and Maps SDK for Android. Supply `POKOIN_GOOGLE_MAPS_API_KEY` as an environment
+variable or a private Gradle property before running the normal APK helper.
+`android/app/build.gradle` injects the manifest metadata; no key is committed or
+returned to Dart. The native `pokoin.delivery/maps` channel exposes a configuration
+boolean and postal lookups through Android Geocoder on a worker thread. It does
+not request GPS/location permission. Only postal fields go to Maps/Geocoder.
+
+Without a key, or outside Android, the editor offers **Apri Google Maps** using a
+Maps URL, while manual saving remains available. A configured key's validity and
+live tiles must be verified on a device with that key; those are not simulated by
+the fallback or unit tests. Setup reference:
+[Google Maps for Flutter](https://developers.google.com/maps/flutter-package/config).
+
+Local testing: the user has supplied the Maps key through their private Gradle
+configuration. Rebuilds can include it without putting it in the repository or
+logs. Android embeds the key in the APK, so app/certificate and API restrictions
+remain necessary; the APK is not a secret store. Live map authorization and
+postal results require a phone check. Google Play release preparation is deferred
+until the full Checkout flow is complete, per the user's 16 December preference.
+
+Validation: eight focused cases in
+`test/rebuild/checkout/checkout_delivery_test.dart`, six existing Checkout cases,
+and the existing Profile phone-editor case pass. Coverage includes selection,
+editing/removal, account isolation, stale reads/map responses, postal-only URLs,
+preserving personal fields and saving without Maps. Focused Dart analysis is clean.
+
 The cart's Checkout button closes its sheet before opening
 `presentation/checkout/checkout_screen.dart` with the same CartController.
 Marketplace and card-details entry points supply navigation callbacks so the
@@ -135,9 +232,9 @@ hold gestures and 320/390 logical-pixel layouts at 200% text size. QA output liv
 in the app's `build/qa/checkout/`; the historical protected cart QA is unchanged.
 
 This is a review/selection screen, not a purchase submission. It creates no
-order or payment; shipping and final totals still need an authoritative backend
-quote per seller with current stock/prices. No extra network calls are added
-by grouping, selection or moving the offer selector.
+order or payment; final totals still need an authoritative backend quote per
+seller with current stock/prices. The 1.4.3 preview above fetches shipping estimates
+when selected parcel inputs change; browsing groups or offers alone adds no calls.
 
 Validation: `test/rebuild/checkout/checkout_test.dart` covers seller identity at equal
 prices, variant normalization, cumulative prices, partial selection, stable IDs
@@ -270,8 +367,9 @@ retain their captured owner. Old remote operations never populate the new UI.
 The cart uses the chosen offer's saved price and stock snapshot, never the
 catalog's indicative price. Quantity additions respect that stock snapshot;
 the UI identifies availability as requiring verification before purchase.
-The grouped Checkout review does not add order submission, shipping calculation, payment, inventory
-reservation or fresh server validation of the final purchase amount.
+The grouped Checkout review adds public API shipping estimates and an explicitly
+labelled preview EUR conversion. It does not add order submission, payment,
+inventory reservation or fresh server validation of the final purchase amount.
 The existing `/api/marketplace-cart` endpoint is analytics only and is not used
 as a persistence API.
 

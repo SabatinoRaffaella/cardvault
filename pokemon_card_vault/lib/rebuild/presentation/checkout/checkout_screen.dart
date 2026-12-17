@@ -7,14 +7,24 @@ import '../shared/component/utility_bar.dart';
 import '../shared/price_format.dart';
 import 'component/checkout_pile_card.dart';
 import 'component/checkout_offer_dialog.dart';
+import '../../controller/shipping_addresses_controller.dart';
+import 'atomics/delivery_compass_button.dart';
+import 'component/checkout_delivery_menu.dart';
+import 'component/checkout_payment_bar.dart';
+import 'component/checkout_review_dialog.dart';
+import '../../service/checkout_shipping_service.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen(
       {super.key,
       required this.cart,
+      this.addresses,
+      this.shipping,
       this.onDestinationSelected,
       this.navigationIndex = 0});
   final CartController cart;
+  final ShippingAddressesController? addresses;
+  final CheckoutShippingService? shipping;
   final ValueChanged<int>? onDestinationSelected;
   final int navigationIndex;
   @override
@@ -29,15 +39,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = CheckoutController(widget.cart);
+    _controller = CheckoutController(widget.cart,
+        addresses: widget.addresses, shipping: widget.shipping);
   }
 
   @override
   void didUpdateWidget(CheckoutScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.cart != widget.cart) {
+    if (oldWidget.cart != widget.cart ||
+        oldWidget.addresses != widget.addresses ||
+        oldWidget.shipping != widget.shipping) {
       _controller.dispose();
-      _controller = CheckoutController(widget.cart);
+      _controller = CheckoutController(widget.cart,
+          addresses: widget.addresses, shipping: widget.shipping);
       _activePileId = null;
       _inspecting = false;
     }
@@ -64,13 +78,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   void _removeCopy(String id) {
     if (!_controller.removeCopy(id) || !mounted) return;
-    final name = _controller.removedItem?.card.name ?? 'carta';
+    final name = _controller.removedItem?.card.name ?? 'card';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-          content: Text('Rimossa una copia di $name'),
+          content: Text('Removed one copy of $name'),
           duration: const Duration(seconds: 8),
-          action: SnackBarAction(label: 'Annulla', onPressed: _undo)));
+          action: SnackBarAction(label: 'Undo', onPressed: _undo)));
   }
 
   void _undo() {
@@ -89,7 +103,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     if (!restored) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('La rimozione non può più essere annullata.')));
+          content: Text('This removal can no longer be undone.')));
     }
   }
 
@@ -102,6 +116,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             pileId: pile.id,
             onRemoveCopy: _removeCopy,
             onUndo: _undo));
+  }
+
+  Future<void> _showDelivery() async {
+    final review = await showCheckoutDeliveryMenu(context, _controller);
+    if (mounted && review == true && _controller.canReview) _showReview();
+  }
+
+  void _showReview() {
+    _controller.refreshShippingIfStale();
+    if (!_controller.canReview) return;
+    showDialog<void>(
+        context: context,
+        builder: (_) => CheckoutReviewDialog(controller: _controller));
   }
 
   @override
@@ -121,9 +148,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           appBar: AppBar(title: const Text('Checkout'), actions: [
             if (_controller.canUndo)
               IconButton(
-                  tooltip: 'Annulla ultima rimozione',
+                  tooltip: 'Undo last removal',
                   onPressed: _undo,
                   icon: const Icon(Icons.undo)),
+            DeliveryCompassButton(
+                selected: _controller.deliveryAddress != null,
+                onPressed: _showDelivery),
+            const SizedBox(width: 8),
           ]),
           body: ColoredBox(
               color: Theme.of(context).scaffoldBackgroundColor,
@@ -132,11 +163,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: ListView(
                     padding: CheckoutStyle.pagePadding,
                     children: [
-                      Text('Carrello',
+                      Text('Cart',
                           style: Theme.of(context).textTheme.headlineSmall),
                       const SizedBox(height: 8),
                       Text(
-                          '${groups.fold<int>(0, (n, g) => n + g.quantity)} carte · ${groups.length} gruppi'),
+                          '${groups.fold<int>(0, (n, g) => n + g.quantity)} cards · ${groups.length} groups'),
                       if (cart.isLoading)
                         const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16),
@@ -147,38 +178,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             alignment: Alignment.centerLeft,
                             child: TextButton(
                                 onPressed: cart.retry,
-                                child: const Text('Riprova carrello'))),
+                                child: const Text('Retry cart'))),
                       ],
                       if (groups.isEmpty && !cart.isLoading && cart.canEdit)
                         const Padding(
                             padding: EdgeInsets.symmetric(vertical: 24),
-                            child: Text('Non ci sono offerte nel carrello.')),
+                            child: Text('Your cart is empty.')),
                       if (groups.isNotEmpty) ...[
                         Wrap(spacing: 12, children: [
                           TextButton(
                               onPressed: cart.canEdit
                                   ? () => _controller.selectAll(true)
                                   : null,
-                              child: const Text('Seleziona tutto')),
+                              child: const Text('Select all')),
                           TextButton(
                               onPressed: cart.canEdit
                                   ? () => _controller.selectAll(false)
                                   : null,
-                              child: const Text('Deseleziona tutto')),
+                              child: const Text('Deselect all')),
                         ]),
                         Row(children: [
                           IconButton(
-                              tooltip: 'Bundle precedente',
+                              tooltip: 'Previous bundle',
                               onPressed: activeIndex > 0
                                   ? () => _switchBundle(-1)
                                   : null,
                               icon: const Icon(Icons.chevron_left)),
                           Expanded(
                               child: Text(
-                                  'Bundle ${activeIndex + 1} di ${piles.length}',
+                                  'Bundle ${activeIndex + 1} of ${piles.length}',
                                   textAlign: TextAlign.center)),
                           IconButton(
-                              tooltip: 'Bundle successivo',
+                              tooltip: 'Next bundle',
                               onPressed: activeIndex < piles.length - 1
                                   ? () => _switchBundle(1)
                                   : null,
@@ -214,39 +245,43 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                     ? () => _switchBundle(-1)
                                     : null)),
                         const SizedBox(height: 20),
-                        DecoratedBox(
-                            decoration: CheckoutStyle.panel(
-                                Theme.of(context).colorScheme,
-                                selected: false),
-                            child: Padding(
-                                padding: CheckoutStyle.panelPadding,
+                        OutlinedButton.icon(
+                            onPressed: _showDelivery,
+                            icon: const Icon(Icons.local_shipping_outlined),
+                            label: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
                                 child: Column(
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
+                                        CrossAxisAlignment.start,
                                     children: [
+                                      const Text('Delivery & payment'),
                                       Text(
-                                          '${_controller.selectedCount} copie selezionate'),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                          'Totale carte: ${pknPrice(_controller.selectedTotalPkn)}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleLarge),
-                                      const SizedBox(height: 12),
-                                      const Text(
-                                          'Spedizione e totale finale da confermare per venditore.'),
-                                      const SizedBox(height: 8),
-                                      const Text(
-                                          'Questo riepilogo non effettua acquisti. Il pagamento non è ancora disponibile.'),
+                                          '${_controller.deliveryAddress?.city ?? 'Choose address'} · '
+                                          '${_controller.selectedShipping?.label ?? 'Choose shipping'} · '
+                                          '${_controller.paymentMethod == null ? 'Choose payment' : 'Card'}'),
                                     ]))),
+                        const SizedBox(height: 8),
+                        Text(
+                            '${_controller.selectedCount} copies selected · '
+                            'Items ${_controller.itemsEuroCents == null ? '—' : euroPrice(_controller.itemsEuroCents!)}',
+                            style: Theme.of(context).textTheme.bodySmall),
                       ],
                     ],
                   ))),
-          bottomNavigationBar: widget.onDestinationSelected == null
-              ? null
-              : UtilityBar(
+          bottomNavigationBar:
+              Column(mainAxisSize: MainAxisSize.min, children: [
+            if (groups.isNotEmpty)
+              SafeArea(
+                  top: false,
+                  bottom: widget.onDestinationSelected == null,
+                  child: CheckoutPaymentBar(
+                      controller: _controller, onReview: _showReview)),
+            if (widget.onDestinationSelected != null)
+              UtilityBar(
                   selectedIndex: widget.navigationIndex,
                   onDestinationSelected: widget.onDestinationSelected!),
+          ]),
         );
       });
 }

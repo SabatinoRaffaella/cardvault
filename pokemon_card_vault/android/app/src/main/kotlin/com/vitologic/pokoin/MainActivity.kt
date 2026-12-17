@@ -10,10 +10,14 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var captureSounds: SoundPool? = null
+    private var deliveryMaps: DeliveryMapsPlugin? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         volumeControlStream = AudioManager.STREAM_MUSIC
+        deliveryMaps = DeliveryMapsPlugin(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pokoin.delivery/maps")
+            .setMethodCallHandler(deliveryMaps)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pokoin.images/network")
             .setMethodCallHandler { call, result ->
                 if (call.method == "unmetered") {
@@ -48,6 +52,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        deliveryMaps?.close()
+        deliveryMaps = null
         captureSounds?.release()
         captureSounds = null
         super.cleanUpFlutterEngine(flutterEngine)

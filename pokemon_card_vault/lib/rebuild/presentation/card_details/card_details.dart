@@ -12,6 +12,7 @@ import '../../controller/card_details_controller.dart';
 import '../../controller/cardex_controller.dart';
 import 'component/card_details_artwork.dart';
 import '../../controller/cart_controller.dart';
+import '../../controller/shipping_addresses_controller.dart';
 import '../../controller/wishlist_controller.dart';
 import '../../model/marketplace_home.dart';
 import '../../model/card.dart';
@@ -43,6 +44,7 @@ class CardDetails extends StatefulWidget {
       this.onCreateDraft,
       this.onOpenClipboard,
       this.onDraftLogin,
+      this.addresses,
       this.onCheckoutDestinationSelected,
       this.checkoutNavigationIndex = 0,
       this.sellerName = 'Pokoin seller',
@@ -54,6 +56,7 @@ class CardDetails extends StatefulWidget {
       {super.key,
       required DemoCard card,
       required this.cart,
+      this.addresses,
       this.onCheckoutDestinationSelected,
       this.checkoutNavigationIndex = 0})
       : demoCard = card,
@@ -73,6 +76,7 @@ class CardDetails extends StatefulWidget {
   final CardDetailsController? controller;
   final DemoCard? demoCard;
   final CartController cart;
+  final ShippingAddressesController? addresses;
   final WishlistController? wishlist;
   final Color? initialColor;
   // Shared read-only collection state; owned by the app, not this route.
@@ -257,6 +261,7 @@ class _CardDetailsState extends State<CardDetails> {
                             onPressed: () => showMarketplaceCartSheet(
                                 context: context,
                                 controller: widget.cart,
+                                addresses: widget.addresses,
                                 onDestinationSelected:
                                     widget.onCheckoutDestinationSelected,
                                 navigationIndex:

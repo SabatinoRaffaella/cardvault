@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../controller/cart_controller.dart';
+import '../../../controller/shipping_addresses_controller.dart';
 import '../../checkout/checkout_screen.dart';
 import '../price_format.dart';
 import '../atomics/marketplace_thumbnail.dart';
@@ -10,6 +11,7 @@ import '../atomics/marketplace_thumbnail.dart';
 Future<void> showMarketplaceCartSheet({
   required BuildContext context,
   required CartController controller,
+  ShippingAddressesController? addresses,
   ValueChanged<int>? onDestinationSelected,
   int navigationIndex = 0,
 }) async {
@@ -26,6 +28,7 @@ Future<void> showMarketplaceCartSheet({
     await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => CheckoutScreen(
             cart: controller,
+            addresses: addresses,
             navigationIndex: navigationIndex,
             onDestinationSelected: onDestinationSelected)));
   }

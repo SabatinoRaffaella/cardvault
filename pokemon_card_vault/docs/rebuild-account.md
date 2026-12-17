@@ -173,6 +173,13 @@ withdrawal, wallet linking or payment implementation.
 
 ## Shipping addresses and listing origin (2026-10-21)
 
+Checkout now reuses this address book through its compass/Delivery menu. The
+shared editor at `presentation/shared/component/shipping_address_editor.dart`
+supports manual entry and an optional Android Google Map. Pin suggestions require
+explicit confirmation and fill only postal fields; saving retains the existing
+encrypted API contract. Radio selection in Checkout does not change the account
+default. See [Delivery addresses and map setup](rebuild-cart.md#delivery-addresses-and-optional-embedded-map).
+
 Profile → Account settings → Indirizzi di spedizione reads the authenticated
 owner's address book, allows add/edit/delete and selects a default address.
 AccountAddressesProvider uses the live /api/account-addresses contract:

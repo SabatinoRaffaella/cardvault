@@ -1,6 +1,15 @@
 # Pokoin Mobile Rebuild
 
-Client Flutter mobile del fork `SabatinoRaffaella/cardvault`, branch `AppMobile`. Versione: **1.3.4+69**; punto di ingresso `lib/rebuild/main_mobile_prototype.dart`.
+Flutter mobile client for `SabatinoRaffaella/cardvault`, branch `AppMobile`. Current version: **1.4.3+74**; entry point `lib/rebuild/main_mobile_prototype.dart`.
+
+## 1.4.3 — Full Checkout Flow preview
+
+Compact English delivery, shipping and payment sections collapse after selection.
+Shipping estimates come from Pokoin's public API per seller parcel; items use the
+labelled preview conversion **200 PKN = €1**. The EUR total leads to a local review.
+Final confirmation stays disabled: no Stripe connection or payment finalization.
+All 27 Checkout checks pass, including a narrow-phone flow at 200% text size.
+This source update does not create a GitHub release. See [Checkout](docs/rebuild-cart.md#143-full-checkout-flow-preview).
 
 ## Aggiornamento 1.3.4 - Ricerca e listing
 

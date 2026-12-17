@@ -11,7 +11,7 @@ Active mobile tests live under `test/rebuild/<feature>/`. Tests for the previous
 | cardex | [test/rebuild/cardex](rebuild/cardex/) | 13 | Cardex, collection, ownership, artwork and expansion filters |
 | card_details | [test/rebuild/card_details](rebuild/card_details/) | 6 | Card details, listings, layout and artwork |
 | cart | [test/rebuild/cart](rebuild/cart/) | 6 | Cart providers, persistence, services and widgets |
-| checkout | [test/rebuild/checkout](rebuild/checkout/) | 1 | Checkout and purchase flow |
+| checkout | [test/rebuild/checkout](rebuild/checkout/) | 4 | Grouped Checkout, addresses/Maps, API shipping estimates, EUR preview and local payment review |
 | search | [test/rebuild/search](rebuild/search/) | 6 | Search, artists and suggestions |
 | marketplace | [test/rebuild/marketplace](rebuild/marketplace/) | 9 | Marketplace home, discovery, cache and navigation |
 | shared | [test/rebuild/shared](rebuild/shared/) | 2 | HTTP and image URL helpers |

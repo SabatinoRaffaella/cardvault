@@ -112,6 +112,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       builder: (_) => CardDetails.demo(
           card: card,
           cart: _controller.cart,
+          addresses: _controller.profile.addresses,
           onCheckoutDestinationSelected: _navigateFromCheckout,
           checkoutNavigationIndex: _controller.selectedTab),
     ));
@@ -185,6 +186,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               preview: card,
               controller: detailsController,
               cart: _controller.cart,
+              addresses: _controller.profile.addresses,
               wishlist: _controller.wishlist,
               onCheckoutDestinationSelected: _navigateFromCheckout,
               checkoutNavigationIndex: _controller.selectedTab,
@@ -285,6 +287,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   onPressed: () => showMarketplaceCartSheet(
                     context: context,
                     controller: _controller.cart,
+                    addresses: _controller.profile.addresses,
                     onDestinationSelected: _navigateFromCheckout,
                     navigationIndex: _controller.selectedTab,
                   ),

@@ -1,16 +1,233 @@
 import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'dart:convert';
+import '../constants/checkout_constants.dart';
+import '../model/checkout_shipping.dart';
+import '../service/checkout_shipping_service.dart';
 import '../model/cart_item.dart';
 import '../model/checkout_group.dart';
 import '../service/checkout_service.dart';
 import 'cart_controller.dart';
+import 'shipping_addresses_controller.dart';
+import '../model/shipping_address.dart';
 
 /// Owns temporary checkout selection; the shared cart owns persistence/session.
 class CheckoutController extends ChangeNotifier {
-  CheckoutController(this.cart) {
+  CheckoutController(this.cart,
+      {this.addresses, CheckoutShippingService? shipping})
+      : _shippingService = shipping ?? CheckoutShippingService(),
+        _checkoutSession = cart.sessionVersion {
     _synchronize();
+    _addressScope = addresses?.scopeRevision;
     cart.addListener(_changed);
+    addresses?.addListener(_addressChanged);
+    _scheduleShipping();
   }
   final CartController cart;
+  final ShippingAddressesController? addresses;
+  final CheckoutShippingService _shippingService;
+  int _checkoutSession;
+  Timer? _shippingTimer;
+  int _shippingGeneration = 0;
+  String? _shippingSignature, _shippingMethod;
+  CheckoutPaymentMethod? _paymentMethod;
+  bool _shippingLoading = false;
+  List<CheckoutParcelQuote> _shippingQuotes = const [];
+  DateTime? _shippingLoadedAt;
+
+  bool get deliveryReady {
+    final address = deliveryAddress;
+    return address != null &&
+        address.fullName.trim().isNotEmpty &&
+        address.addressLine1.trim().isNotEmpty &&
+        address.city.trim().isNotEmpty &&
+        address.postalCode.trim().isNotEmpty &&
+        RegExp(r'^[A-Z]{2}$')
+            .hasMatch(address.countryCode.trim().toUpperCase());
+  }
+
+  bool get shippingLoading => _shippingLoading;
+  List<CheckoutParcelQuote> get shippingQuotes =>
+      List.unmodifiable(_shippingQuotes);
+  CheckoutPaymentMethod? get paymentMethod => _paymentMethod;
+  int? get itemsEuroCents =>
+      CheckoutShippingService.itemsEuroCents(selectedItems);
+  bool get allowUntracked =>
+      itemsEuroCents != null &&
+      itemsEuroCents! <= CheckoutConstants.untrackedMaxItemsCents;
+  List<CheckoutShippingChoice> get shippingChoices => _shippingLoading
+      ? const []
+      : CheckoutShippingService.choices(_shippingQuotes,
+          allowUntracked: allowUntracked);
+  CheckoutShippingChoice? get selectedShipping => shippingChoices
+      .where((choice) => choice.id == _shippingMethod)
+      .firstOrNull;
+  int? get totalEuroCents {
+    final items = itemsEuroCents, shipping = selectedShipping;
+    return selectedCount == 0 || items == null || shipping == null
+        ? null
+        : items + shipping.amountCents;
+  }
+
+  bool get canReview =>
+      !_disposed &&
+      cart.canEdit &&
+      !cart.isLoading &&
+      selectedCount > 0 &&
+      deliveryReady &&
+      addresses?.busy != true &&
+      addresses?.loading != true &&
+      totalEuroCents != null &&
+      _paymentMethod != null &&
+      selectedItems.every((item) =>
+          item.listing.isAvailable && item.quantity <= item.listing.stock);
+  String get reviewBlocker {
+    if (selectedCount == 0) return 'Select cards to continue.';
+    if (cart.isLoading || !cart.canEdit) return 'Wait for your cart to load.';
+    if (deliveryAddress == null) return 'Choose a delivery address.';
+    if (!deliveryReady) return 'Complete your delivery address.';
+    if (addresses?.busy == true || addresses?.loading == true) {
+      return 'Wait for your address to finish updating.';
+    }
+    if (_shippingLoading) return 'Loading shipping options…';
+    if (selectedShipping == null) return 'Choose an available shipping method.';
+    if (_paymentMethod == null) return 'Choose a payment method.';
+    if (!canReview) return 'Review item availability before continuing.';
+    return 'Preview only. Payment is not available yet.';
+  }
+
+  void selectShipping(String id) {
+    if (_disposed || !shippingChoices.any((choice) => choice.id == id)) return;
+    _shippingMethod = id;
+    notifyListeners();
+  }
+
+  void selectPayment(CheckoutPaymentMethod method) {
+    if (_disposed || !cart.canEdit) return;
+    _paymentMethod = method;
+    notifyListeners();
+  }
+
+  void retryShipping() {
+    _scheduleShipping(force: true);
+    notifyListeners();
+  }
+
+  void refreshShippingIfStale() {
+    if (_shippingLoadedAt != null &&
+        DateTime.now().difference(_shippingLoadedAt!) >=
+            CheckoutConstants.shippingCacheAge) {
+      retryShipping();
+    }
+  }
+
+  void _scheduleShipping({bool force = false}) {
+    if (_disposed) return;
+    if (_shippingMethod == 'untracked' && !allowUntracked) {
+      _shippingMethod = null;
+    }
+    final address = deliveryAddress;
+    final ready = address != null &&
+        selectedCount > 0 &&
+        cart.canEdit &&
+        !cart.isLoading &&
+        addresses?.busy != true &&
+        addresses?.loading != true;
+    final parcels = ready
+        ? CheckoutShippingService.parcels(selectedItems, address)
+        : <CheckoutParcel>[];
+    final signature = jsonEncode([
+      cart.sessionVersion,
+      addresses?.scopeRevision,
+      address?.id,
+      for (final parcel in parcels)
+        [
+          parcel.id,
+          parcel.request.fromCountry,
+          parcel.request.toCountry,
+          parcel.request.cards,
+          parcel.request.toPostalCode
+        ]
+    ]);
+    if (!force && signature == _shippingSignature) return;
+    _shippingSignature = signature;
+    _shippingTimer?.cancel();
+    final generation = ++_shippingGeneration;
+    _shippingQuotes = const [];
+    _shippingLoading = parcels.isNotEmpty;
+    if (force) _shippingService.clear();
+    if (parcels.isEmpty) return;
+    _shippingTimer = Timer(CheckoutConstants.shippingDebounce, () async {
+      try {
+        final quotes = await _shippingService.load(parcels);
+        if (_disposed || generation != _shippingGeneration) return;
+        _shippingQuotes = quotes;
+      } catch (_) {
+        if (_disposed || generation != _shippingGeneration) return;
+        _shippingQuotes = [
+          for (final parcel in parcels)
+            CheckoutParcelQuote(parcel: parcel, failed: true)
+        ];
+      }
+      if (_disposed || generation != _shippingGeneration) return;
+      _shippingLoading = false;
+      _shippingLoadedAt = DateTime.now();
+      if (!shippingChoices.any((choice) => choice.id == _shippingMethod)) {
+        _shippingMethod = null;
+      }
+      notifyListeners();
+    });
+  }
+
+  String? _deliveryAddressId;
+  int? _addressScope;
+  ShippingAddress? get deliveryAddress {
+    final book = addresses;
+    if (book == null ||
+        !book.authenticated ||
+        !book.loaded ||
+        book.error != null) {
+      return null;
+    }
+    return book.items.where((a) => a.id == _deliveryAddressId).firstOrNull ??
+        book.items.where((a) => a.isDefault).firstOrNull ??
+        book.items.firstOrNull;
+  }
+
+  void selectDeliveryAddress(String id) {
+    final book = addresses;
+    if (_disposed ||
+        book == null ||
+        !book.loaded ||
+        book.busy ||
+        book.loading ||
+        book.error != null ||
+        !book.items.any((a) => a.id == id)) {
+      return;
+    }
+    _deliveryAddressId = id;
+    _addressScope = book.scopeRevision;
+    _scheduleShipping();
+    notifyListeners();
+  }
+
+  void _addressChanged() {
+    if (_disposed) return;
+    final book = addresses!;
+    if (_addressScope != book.scopeRevision) {
+      _shippingService.clear();
+      _shippingMethod = null;
+      _paymentMethod = null;
+    }
+    if (_addressScope != book.scopeRevision ||
+        !book.items.any((a) => a.id == _deliveryAddressId)) {
+      _deliveryAddressId = null;
+    }
+    _addressScope = book.scopeRevision;
+    _scheduleShipping();
+    notifyListeners();
+  }
+
   List<CheckoutGroup> _groups = const [];
   List<CheckoutPile> _piles = const [];
   Map<String, ListingCartItem> _items = {};
@@ -84,6 +301,7 @@ class CheckoutController extends ChangeNotifier {
         _selected[item.listing.id] = selected ? current.quantity : 0;
       }
     }
+    _scheduleShipping();
     notifyListeners();
   }
 
@@ -92,6 +310,7 @@ class CheckoutController extends ChangeNotifier {
     for (final item in _items.values) {
       _selected[item.listing.id] = selected ? item.quantity : 0;
     }
+    _scheduleShipping();
     notifyListeners();
   }
 
@@ -101,6 +320,7 @@ class CheckoutController extends ChangeNotifier {
     final next = quantity.clamp(0, item.quantity);
     if (_selected[id] == next) return;
     _selected[id] = next;
+    _scheduleShipping();
     notifyListeners();
   }
 
@@ -147,6 +367,7 @@ class CheckoutController extends ChangeNotifier {
         }
       }
     }
+    _scheduleShipping();
     notifyListeners();
     return restored;
   }
@@ -181,11 +402,18 @@ class CheckoutController extends ChangeNotifier {
   }
 
   void _changed() {
+    if (_checkoutSession != cart.sessionVersion) {
+      _checkoutSession = cart.sessionVersion;
+      _shippingService.clear();
+      _shippingMethod = null;
+      _paymentMethod = null;
+    }
     if (cart.isLoading ||
         (_removal != null && _removal!.session != cart.sessionVersion)) {
       _removal = null;
     }
     _synchronize();
+    _scheduleShipping();
     notifyListeners();
   }
 
@@ -193,7 +421,11 @@ class CheckoutController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _removal = null;
+    _shippingTimer?.cancel();
+    _shippingGeneration++;
+    _shippingService.clear();
     cart.removeListener(_changed);
+    addresses?.removeListener(_addressChanged);
     super.dispose();
   }
 }
