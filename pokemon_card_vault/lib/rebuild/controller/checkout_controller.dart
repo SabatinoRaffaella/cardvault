@@ -49,6 +49,10 @@ class CheckoutController extends ChangeNotifier {
   bool get shippingLoading => _shippingLoading;
   List<CheckoutParcelQuote> get shippingQuotes =>
       List.unmodifiable(_shippingQuotes);
+  List<CheckoutParcelQuote> get shippingProblems => _shippingLoading
+      ? const []
+      : List.unmodifiable(_shippingQuotes.where(
+          (quote) => quote.issue(allowUntracked: allowUntracked) != null));
   CheckoutPaymentMethod? get paymentMethod => _paymentMethod;
   int? get itemsEuroCents =>
       CheckoutShippingService.itemsEuroCents(selectedItems);
@@ -90,6 +94,10 @@ class CheckoutController extends ChangeNotifier {
       return 'Wait for your address to finish updating.';
     }
     if (_shippingLoading) return 'Loading shipping options…';
+    if (shippingProblems.isNotEmpty) {
+      return 'Shipping is unavailable for ${shippingProblems.length} selected '
+          '${shippingProblems.length == 1 ? 'parcel' : 'parcels'}. Review the shipping details.';
+    }
     if (selectedShipping == null) return 'Choose an available shipping method.';
     if (_paymentMethod == null) return 'Choose a payment method.';
     if (!canReview) return 'Review item availability before continuing.';
@@ -100,6 +108,25 @@ class CheckoutController extends ChangeNotifier {
     if (_disposed || !shippingChoices.any((choice) => choice.id == id)) return;
     _shippingMethod = id;
     notifyListeners();
+  }
+
+  /// Excludes only this current problem parcel from the temporary purchase.
+  /// The shared cart and its stored quantities remain unchanged.
+  bool excludeShippingParcel(String id) {
+    if (_disposed || !cart.canEdit || cart.isLoading || _shippingLoading) {
+      return false;
+    }
+    final parcel = shippingProblems
+        .where((quote) => quote.parcel.id == id)
+        .firstOrNull
+        ?.parcel;
+    if (parcel == null || parcel.listingIds.isEmpty) return false;
+    for (final listingId in parcel.listingIds) {
+      if (_items.containsKey(listingId)) _selected[listingId] = 0;
+    }
+    _scheduleShipping();
+    notifyListeners();
+    return true;
   }
 
   void selectPayment(CheckoutPaymentMethod method) {

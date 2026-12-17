@@ -29,6 +29,32 @@ useful for isolated UI and existing demo tests. Injected services remain caller-
 
 ## Grouped Checkout review
 
+### 1.4.3.1: Shipping route exclusion
+
+Source update **1.4.3.1: Added deselect for Cards where Shipping Requires Different Routing**
+ships as app build `1.4.3+75`. It diagnoses missing shipping by parcel instead of
+showing only a generic retry message. A selected parcel without an eligible
+shipping quote prevents a complete Checkout total. For example, public GET
+checks returned HTTP 200 with an empty options list for `CA → IT, cards=1`,
+while `IT → IT, cards=5` returned rates. An empty rate list is distinguished
+from a failed request. No fallback price or substituted origin is assumed.
+The website can additionally resolve origins through its authenticated final
+quote; this public preview continues using each saved listing's origin.
+
+The UI identifies affected card names, seller and origin/destination, distinguishing
+missing seller identity, invalid country data, failed requests, empty rate lists
+and no eligible tracked service. **Exclude this card / Exclude these cards**
+deselects exactly the affected parcel's offer IDs and recalculates shipping once,
+without removing copies from the persisted cart. Other sellers' selections remain
+intact, including sellers with the same display name and country. Select all or
+the existing group/offer controls can include excluded cards again. International
+origins with supported API rates are not blocked merely for being abroad.
+All 30 Checkout checks pass, including mixed Italy/Canada recovery, multi-offer
+parcel exclusion, seller isolation and reselection; static analysis
+is clean. The profile ARM64 build 75 was installed on the connected Realme
+with app data preserved and launched for Checkout testing. The update is
+published as source on the fork's `AppMobile` branch without a tag or release.
+
 ### 1.4.3: Full Checkout Flow preview
 
 Build `1.4.3+74` adds an English **Delivery & payment** sheet with collapsible

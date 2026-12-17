@@ -5,6 +5,8 @@ Fork mobile mantenuto in [SabatinoRaffaella/cardvault](https://github.com/Sabati
 Il progetto Flutter vive in `pokemon_card_vault/` e il punto di ingresso è
 `lib/rebuild/main_mobile_prototype.dart`.
 
+**1.4.3.1: Added deselect for Cards where Shipping Requires Different Routing** identifies affected cards, sellers and routes when shipping cannot be quoted. **Exclude this card / Exclude these cards** deselects only those offers from Checkout and recalculates shipping; the cards stay in the cart and can be selected again. App build `1.4.3+75`; all 30 Checkout checks pass and analysis is clean. Source update only, without a GitHub release. See [shipping route exclusion](pokemon_card_vault/docs/rebuild-cart.md#1431-shipping-route-exclusion).
+
 **1.4.3+74 — Full Checkout Flow (no Stripe connection & Finalize Pay for now)** adds compact, collapsible English delivery/payment options, per-seller shipping estimates fetched from Pokoin, and EUR totals using a labelled preview rate of 200 PKN = €1. Local review is available; final payment remains disabled. All 27 Checkout checks pass. Source update only, with no GitHub release. See [Checkout details](pokemon_card_vault/docs/rebuild-cart.md#143-full-checkout-flow-preview).
 
 **1.4.2+72 — Wishlist API history and local storage fixes** connects the Wishlist chart to the site’s daily sold-price API, keeps the local notification minimum separate, and fixes Android local-storage loading. The 11 Wishlist unit tests pass. Tests are now grouped by feature; see the [test index](pokemon_card_vault/test/README.md).

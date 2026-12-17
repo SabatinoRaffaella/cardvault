@@ -1,6 +1,17 @@
 # Pokoin Mobile Rebuild
 
-Flutter mobile client for `SabatinoRaffaella/cardvault`, branch `AppMobile`. Current version: **1.4.3+74**; entry point `lib/rebuild/main_mobile_prototype.dart`.
+Flutter mobile client for `SabatinoRaffaella/cardvault`, branch `AppMobile`. Current app build: **1.4.3+75**; source update **1.4.3.1**; entry point `lib/rebuild/main_mobile_prototype.dart`.
+
+## 1.4.3.1: Added deselect for Cards where Shipping Requires Different Routing
+
+Checkout identifies the affected cards, seller and route when no eligible shipping
+quote is available. **Exclude this card / Exclude these cards** deselects those
+offers from the current Checkout and recalculates the total. The cards stay in
+the cart, other sellers keep their selections, and excluded cards can be selected
+again. Supported international routes remain available. All 30 Checkout checks
+pass; source/test analysis is clean. The verified build is installed for phone
+testing. Source update only, without a tag or GitHub release.
+See [shipping route exclusion](docs/rebuild-cart.md#1431-shipping-route-exclusion).
 
 ## 1.4.3 — Full Checkout Flow preview
 

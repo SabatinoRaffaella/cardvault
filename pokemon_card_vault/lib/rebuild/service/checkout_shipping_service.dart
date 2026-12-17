@@ -81,6 +81,10 @@ class CheckoutShippingService {
         CheckoutParcel(
             id: entry.key,
             sellerName: entry.value.first.listing.sellerName,
+            cardNames: List.unmodifiable(
+                entry.value.map((item) => item.card.name).toSet()),
+            listingIds:
+                List.unmodifiable(entry.value.map((item) => item.listing.id)),
             identityKnown:
                 '${entry.value.first.listing.sourceData['sellerUid'] ?? entry.value.first.listing.sourceData['sellerId'] ?? ''}'
                     .trim()

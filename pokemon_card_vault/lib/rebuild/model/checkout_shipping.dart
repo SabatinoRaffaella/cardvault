@@ -35,8 +35,11 @@ class CheckoutParcel {
       {required this.id,
       required this.sellerName,
       required this.request,
-      required this.identityKnown});
+      required this.identityKnown,
+      this.cardNames = const [],
+      this.listingIds = const []});
   final String id, sellerName;
+  final List<String> cardNames, listingIds;
   final CheckoutShippingRequest request;
   final bool identityKnown;
   bool get canQuote =>
@@ -55,6 +58,25 @@ class CheckoutParcelQuote {
   final CheckoutParcel parcel;
   final List<CheckoutShippingOption> options;
   final bool failed;
+
+  CheckoutShippingIssue? issue({required bool allowUntracked}) {
+    if (!parcel.identityKnown) return CheckoutShippingIssue.missingSeller;
+    if (!parcel.canQuote) return CheckoutShippingIssue.invalidRoute;
+    if (failed) return CheckoutShippingIssue.requestFailed;
+    if (options.isEmpty) return CheckoutShippingIssue.noRates;
+    if (!allowUntracked && options.every((option) => !option.tracked)) {
+      return CheckoutShippingIssue.noEligibleService;
+    }
+    return null;
+  }
+}
+
+enum CheckoutShippingIssue {
+  missingSeller,
+  invalidRoute,
+  requestFailed,
+  noRates,
+  noEligibleService,
 }
 
 class CheckoutShippingChoice {

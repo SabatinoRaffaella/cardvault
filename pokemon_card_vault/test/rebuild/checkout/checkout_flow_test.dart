@@ -262,6 +262,150 @@ void main() {
   });
 
   testWidgets(
+      'mixed IT and CA cart identifies the unsupported card and recovers after deselection',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const canadaCard = MarketplaceCard(
+        id: '24',
+        name: 'Espeon EX',
+        expansion: 'Set',
+        number: '1',
+        imageUrl: '');
+    cart.addListing(card, offer('italy', price: 6000));
+    cart.addListing(canadaCard,
+        offer('canada', uid: 'seller-ca', country: 'CA', price: 6000));
+    final requests = <http.Request>[];
+    final controller = CheckoutController(cart, addresses: book, shipping:
+        CheckoutShippingService(
+            provider: CheckoutShippingProvider(client: MockClient((r) async {
+      requests.add(r);
+      return response(r, empty: r.url.queryParameters['fromCountry'] == 'CA');
+    }))));
+    addTearDown(controller.dispose);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(controller.shippingChoices, isEmpty);
+    expect(controller.shippingProblems, hasLength(1));
+    final problem = controller.shippingProblems.single;
+    expect(problem.parcel.request.fromCountry, 'CA');
+    expect(problem.parcel.cardNames, ['Espeon EX']);
+    expect(problem.issue(allowUntracked: false), CheckoutShippingIssue.noRates);
+    expect(problem.failed, isFalse); // HTTP 200 with an empty options list.
+    expect(controller.totalEuroCents, isNull);
+    await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!),
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: ListenableBuilder(
+                    listenable: controller,
+                    builder: (context, _) => CheckoutShippingMethods(
+                        controller: controller, onChosen: () {}))))));
+    expect(find.text('Same display name · CA → IT'), findsOneWidget);
+    expect(find.text('Espeon EX'), findsOneWidget);
+    expect(
+        find.text(
+            'Pokoin returned no shipping rates for this route and card count.'),
+        findsOneWidget);
+    expect(find.text('The shipping request failed. Please try again.'),
+        findsNothing);
+    final exclude = find.widgetWithText(OutlinedButton, 'Exclude this card');
+    await tester.ensureVisible(exclude);
+    await tester.tap(exclude);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(controller.shippingProblems, isEmpty);
+    expect(find.text('Exclude this card'), findsNothing);
+    expect(controller.shippingChoices.map((choice) => choice.id), ['tracked']);
+    controller.selectShipping('tracked');
+    expect(controller.totalEuroCents, 3499);
+    expect(cartService.listingQuantity('canada'), 1); // Still in the cart.
+    expect(requests, hasLength(2)); // The IT quote was reused from memory.
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('parcel exclusion preserves other sellers and can be reselected',
+      (tester) async {
+    cart.addListing(card, offer('italy'));
+    cart.addListing(card, offer('ca-one', uid: 'ca-a', country: 'CA'));
+    cart.addListing(card, offer('ca-one', uid: 'ca-a', country: 'CA'));
+    cart.addListing(card, offer('ca-two', uid: 'ca-a', country: 'CA'));
+    cart.addListing(card, offer('ca-other', uid: 'ca-b', country: 'CA'));
+    final controller = CheckoutController(cart,
+        addresses: book,
+        shipping: CheckoutShippingService(
+            provider: CheckoutShippingProvider(
+                client: MockClient((r) async => response(r,
+                    empty: r.url.queryParameters['fromCountry'] == 'CA')))));
+    addTearDown(controller.dispose);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(controller.shippingProblems, hasLength(2));
+    final parcel = controller.shippingProblems
+        .singleWhere((quote) => quote.parcel.request.cards == 3)
+        .parcel;
+    final otherParcel = controller.shippingProblems
+        .singleWhere((quote) => quote.parcel.request.cards == 1)
+        .parcel;
+    expect(controller.excludeShippingParcel(parcel.id), isTrue);
+    expect(controller.selectedQuantity('ca-one'), 0);
+    expect(controller.selectedQuantity('ca-two'), 0);
+    expect(controller.selectedQuantity('ca-other'), 1);
+    expect(controller.selectedQuantity('italy'), 1);
+    expect(cartService.listingQuantity('ca-one'), 2);
+    expect(cartService.listingQuantity('ca-two'), 1);
+    expect(controller.excludeShippingParcel(otherParcel.id), isFalse);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(controller.shippingProblems, hasLength(1));
+    expect(controller.excludeShippingParcel(otherParcel.id), isTrue);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(controller.shippingProblems, isEmpty);
+    controller.selectAll(true);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(controller.shippingProblems, hasLength(2));
+    expect(controller.selectedQuantity('ca-one'), 2);
+    book.setUser(null);
+    expect(controller.excludeShippingParcel(parcel.id), isFalse);
+  });
+
+  test('shipping diagnosis separates missing metadata, failed GET and no rates',
+      () async {
+    final service = CheckoutShippingService(
+        provider: CheckoutShippingProvider(
+            client: MockClient(
+                (_) async => http.Response('temporarily unavailable', 503))));
+    final parcels = CheckoutShippingService.parcels([
+      ListingCartItem(card: card, listing: offer('known'), quantity: 1),
+      ListingCartItem(
+          card: card, listing: offer('missing', uid: ''), quantity: 1),
+      ListingCartItem(
+          card: card, listing: offer('route', country: ''), quantity: 1),
+    ], address);
+    final quotes = await service.load(parcels);
+    expect(quotes.map((quote) => quote.issue(allowUntracked: false)), [
+      CheckoutShippingIssue.requestFailed,
+      CheckoutShippingIssue.missingSeller,
+      CheckoutShippingIssue.invalidRoute,
+    ]);
+    final onlyUntracked = CheckoutParcelQuote(parcel: parcels.first, options: [
+      const CheckoutShippingOption(
+          id: 'untracked', amountCents: 130, tracked: false),
+    ]);
+    expect(onlyUntracked.issue(allowUntracked: false),
+        CheckoutShippingIssue.noEligibleService);
+    expect(onlyUntracked.issue(allowUntracked: true), isNull);
+  });
+
+  testWidgets(
       'compact choices collapse and review remains accessible at 320px with large text',
       (tester) async {
     tester.view.physicalSize = const Size(320, 844);
